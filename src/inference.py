@@ -1,0 +1,94 @@
+
+import numpy as np
+import pandas as pd
+from .preprocessing import preprocess_input, FEATURE_NAMES
+from .xai_engine import (
+    deletion_curve, insertion_curve, compute_sensitivity, 
+    compute_trust_score, generate_counterfactuals, simulate_user_study
+)
+from .report import generate_text_explanation, generate_audit_report
+
+def infer_loan_decision(
+    user_input, 
+    model, 
+    scaler, 
+    label_encoders, 
+    explainer, 
+    imputer_num,
+    imputer_cat,
+    background_mean,
+    threshold=0.15
+):
+    
+    # 1. Preprocess
+    x = preprocess_input(
+        user_input, scaler, label_encoders, imputer_num, imputer_cat
+    )
+
+    # 2. Predict
+    prob = float(model.predict(x)[0][0])
+    decision = "High Risk" if prob >= threshold else "Low Risk" # Target 1 is Defaulter
+    
+    # 3. Explain
+    shap_vals = explainer.shap_values(x)[0]
+    if len(shap_vals.shape) > 1: shap_vals = shap_vals[0] # Handle shape
+    
+    explanation_df = pd.DataFrame({"feature": FEATURE_NAMES, "shap_value": shap_vals})
+    explanation_df["abs"] = explanation_df["shap_value"].abs()
+    explanation_df = explanation_df.sort_values("abs", ascending=False)
+    
+    # 4. AUC Metrics
+    ranked = explanation_df["feature"].tolist()
+    initial_score = prob
+    
+    # Deletion Curve
+    del_scores = deletion_curve(model, x.copy(), ranked, background_mean)
+    del_scores = [initial_score] + del_scores
+    auc_del = np.trapz(del_scores, np.linspace(0, 1, len(del_scores)))
+    
+    # Insertion Curve (Baseline=Zeros)
+    x_masked = np.zeros_like(x)
+    baseline_score = model.predict(x_masked)[0][0]
+    
+    ins_scores = insertion_curve(model, x.copy(), ranked)
+    ins_scores = [baseline_score] + ins_scores
+    auc_ins = np.trapz(ins_scores, np.linspace(0, 1, len(ins_scores)))
+    
+    # Random Baselines (Deletion only usually needed for Trust Score logic, but we track both)
+    random_features = FEATURE_NAMES.copy()
+    np.random.shuffle(random_features)
+    
+    del_rand = deletion_curve(model, x.copy(), random_features, background_mean)
+    del_rand = [initial_score] + del_rand
+    auc_del_random = np.trapz(del_rand, np.linspace(0, 1, len(del_rand)))
+    
+    # Sensitivity
+    sensitivity = compute_sensitivity(model, explainer, x)
+    
+    print(f"AUC-Del: {auc_del:.4f} (Rand: {auc_del_random:.4f}) | AUC-Ins: {auc_ins:.4f}")
+    
+    # Counterfactuals (only if High Risk)
+    counterfactuals = None
+    if decision == "High Risk":
+        print("Generating Counterfactuals...")
+        counterfactuals = generate_counterfactuals(
+            user_input, model, scaler, label_encoders,
+            imputer_num, imputer_cat, threshold=threshold
+        )
+        print("Counterfactuals Found:", counterfactuals)
+
+    trust = compute_trust_score(auc_del, sensitivity)
+
+    report = generate_audit_report(
+        decision, prob, explanation_df, 
+        generate_text_explanation(explanation_df), 
+        auc_del, sensitivity, 
+        trust,
+        counterfactuals=counterfactuals
+    )
+    
+    # Run User Study Simulation
+    study_results = simulate_user_study(report)
+    report["user_study"] = study_results
+    
+    return report

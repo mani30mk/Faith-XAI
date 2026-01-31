@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAITH-XAI | Loan Risk Predictor</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <h2>Analyzing Application...</h2>
+            <p>Running XAI model and generating explanations</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🔮</span>
+                <h1>FAITH-XAI</h1>
+            </div>
+            <p class="tagline">Explainable AI for Loan Risk Assessment</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Input Form Section -->
+            <section id="input-section" class="card input-card input-section">
+                <h2>📋 Loan Application Details</h2>
+
+                <form id="prediction-form">
+                    <div class="form-grid">
+                        <!-- Personal Info -->
+                        <div class="form-section">
+                            <h3>Personal Information</h3>
+
+                            <div class="form-group">
+                                <label for="gender">Gender</label>
+                                <select id="gender" name="gender">
+                                    <option value="M">Male</option>
+                                    <option value="F">Female</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="age">Age (years)</label>
+                                <input type="number" id="age" name="age" value="35" min="18" max="80">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="family_status">Family Status</label>
+                                <select id="family_status" name="family_status">
+                                    <option value="Married">Married</option>
+                                    <option value="Single / not married">Single</option>
+                                    <option value="Civil marriage">Civil Marriage</option>
+                                    <option value="Separated">Separated</option>
+                                    <option value="Widow">Widow</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="education">Education</label>
+                                <select id="education" name="education">
+                                    <option value="Higher education">Higher Education</option>
+                                    <option value="Secondary / secondary special">Secondary</option>
+                                    <option value="Incomplete higher">Incomplete Higher</option>
+                                    <option value="Lower secondary">Lower Secondary</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Assets -->
+                        <div class="form-section">
+                            <h3>Assets & Employment</h3>
+
+                            <div class="form-group">
+                                <label for="own_car">Owns Car</label>
+                                <select id="own_car" name="own_car">
+                                    <option value="N">No</option>
+                                    <option value="Y">Yes</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="own_realty">Owns Property</label>
+                                <select id="own_realty" name="own_realty">
+                                    <option value="Y">Yes</option>
+                                    <option value="N">No</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="income_type">Income Type</label>
+                                <select id="income_type" name="income_type">
+                                    <option value="Working">Working</option>
+                                    <option value="State servant">State Servant</option>
+                                    <option value="Commercial associate">Commercial Associate</option>
+                                    <option value="Pensioner">Pensioner</option>
+                                    <option value="Student">Student</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="years_employed">Years Employed</label>
+                                <input type="number" id="years_employed" name="years_employed" value="5" min="0"
+                                    max="50" step="0.5">
+                            </div>
+                        </div>
+
+                        <!-- Financial Info -->
+                        <div class="form-section">
+                            <h3>Financial Details</h3>
+
+                            <div class="form-group">
+                                <label for="income">Annual Income ($)</label>
+                                <input type="number" id="income" name="income" value="100000" min="0" step="1000">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="credit">Loan Amount ($)</label>
+                                <input type="number" id="credit" name="credit" value="500000" min="0" step="10000">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="annuity">Annual Payment ($)</label>
+                                <input type="number" id="annuity" name="annuity" value="25000" min="0" step="1000">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="goods_price">Goods Price ($)</label>
+                                <input type="number" id="goods_price" name="goods_price" value="450000" min="0"
+                                    step="10000">
+                            </div>
+                        </div>
+
+                        <!-- External Scores -->
+                        <div class="form-section">
+                            <h3>Credit Scores</h3>
+
+                            <div class="form-group">
+                                <label for="contract_type">Contract Type</label>
+                                <select id="contract_type" name="contract_type">
+                                    <option value="Cash loans">Cash Loan</option>
+                                    <option value="Revolving loans">Revolving Loan</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="ext_source_2">External Score 2 (0-1)</label>
+                                <input type="number" id="ext_source_2" name="ext_source_2" value="0.5" min="0" max="1"
+                                    step="0.01">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="ext_source_3">External Score 3 (0-1)</label>
+                                <input type="number" id="ext_source_3" name="ext_source_3" value="0.5" min="0" max="1"
+                                    step="0.01">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        <span>🔍 Analyze Risk</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Results Section (Hidden by default) -->
+            <section id="results-section" class="results-section hidden">
+                <button id="back-btn" class="back-btn">← Back to Form</button>
+
+                <!-- Decision Card -->
+                <div id="decision-card" class="card decision-card">
+                    <div class="decision-content">
+                        <div id="decision-icon" class="decision-icon">🟢</div>
+                        <div class="decision-text">
+                            <h2 id="decision-label">Low Risk</h2>
+                            <p id="decision-prob">Risk Probability: 5.00%</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="results-grid">
+                    <!-- Key Drivers -->
+                    <div class="card drivers-card">
+                        <h3>📊 Key Drivers</h3>
+                        <div id="drivers-list" class="drivers-list"></div>
+                    </div>
+
+                    <!-- Trust Score -->
+                    <div class="card trust-card">
+                        <h3>🛡️ Trust Assessment</h3>
+                        <div class="trust-content">
+                            <div class="trust-score">
+                                <div id="trust-circle" class="trust-circle">
+                                    <span id="trust-value">0.85</span>
+                                </div>
+                                <p id="trust-label">HIGH TRUST</p>
+                            </div>
+                            <div class="trust-details">
+                                <div class="trust-item">
+                                    <span>Faithfulness</span>
+                                    <div class="progress-bar">
+                                        <div id="faith-bar" class="progress" style="width: 85%"></div>
+                                    </div>
+                                    <span id="faith-value">0.85</span>
+                                </div>
+                                <div class="trust-item">
+                                    <span>Robustness</span>
+                                    <div class="progress-bar">
+                                        <div id="robust-bar" class="progress" style="width: 90%"></div>
+                                    </div>
+                                    <span id="robust-value">0.90</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actionability -->
+                    <div class="card action-card">
+                        <h3>💡 Actionability</h3>
+                        <div id="action-content" class="action-content">
+                            <p>No actions needed (Already Low Risk)</p>
+                        </div>
+                    </div>
+
+                    <!-- Explanation -->
+                    <div class="card explain-card">
+                        <h3>📝 Explanation</h3>
+                        <p id="explanation-text">The model determined this applicant is low risk based on...</p>
+                    </div>
+                </div>
+
+                <!-- User Feedback Section -->
+                <div class="card feedback-card">
+                    <h3>⭐ Rate This Explanation (XEQ Scale)</h3>
+                    <p class="feedback-subtitle">Help us improve by rating the quality of this explanation</p>
+
+                    <div class="feedback-grid">
+                        <div class="rating-group">
+                            <label>Trust</label>
+                            <p class="rating-desc">Do you trust this explanation?</p>
+                            <div class="star-rating" data-rating="trust">
+                                <span class="star" data-value="1">★</span>
+                                <span class="star" data-value="2">★</span>
+                                <span class="star" data-value="3">★</span>
+                                <span class="star" data-value="4">★</span>
+                                <span class="star" data-value="5">★</span>
+                            </div>
+                            <span class="rating-value" id="trust-rating-value">0/5</span>
+                        </div>
+
+                        <div class="rating-group">
+                            <label>Understanding</label>
+                            <p class="rating-desc">Is the explanation clear?</p>
+                            <div class="star-rating" data-rating="understanding">
+                                <span class="star" data-value="1">★</span>
+                                <span class="star" data-value="2">★</span>
+                                <span class="star" data-value="3">★</span>
+                                <span class="star" data-value="4">★</span>
+                                <span class="star" data-value="5">★</span>
+                            </div>
+                            <span class="rating-value" id="understanding-rating-value">0/5</span>
+                        </div>
+
+                        <div class="rating-group">
+                            <label>Actionability</label>
+                            <p class="rating-desc">Can you act on this information?</p>
+                            <div class="star-rating" data-rating="actionability">
+                                <span class="star" data-value="1">★</span>
+                                <span class="star" data-value="2">★</span>
+                                <span class="star" data-value="3">★</span>
+                                <span class="star" data-value="4">★</span>
+                                <span class="star" data-value="5">★</span>
+                            </div>
+                            <span class="rating-value" id="actionability-rating-value">0/5</span>
+                        </div>
+                    </div>
+
+                    <div class="feedback-summary">
+                        <span>XEQ Score: </span>
+                        <span id="xeq-score">0.00/5.0</span>
+                    </div>
+
+                    <button id="submit-feedback" class="feedback-btn">Submit Feedback</button>
+                    <p id="feedback-message" class="feedback-message hidden">✓ Thank you for your feedback!</p>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>FAITH-XAI • Explainable AI for Fair Lending Decisions</p>
+        </footer>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+
+</html>
