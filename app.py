@@ -171,21 +171,21 @@ def predict():
 
 @app.route('/feedback', methods=['POST'])
 def feedback():
-    """Handle user feedback submission"""
+    """Handle user feedback submission for explanation quality"""
     try:
         data = request.json
         trust = data.get('trust', 0)
         understanding = data.get('understanding', 0)
         actionability = data.get('actionability', 0)
         
-        xeq_score = (trust + understanding + actionability) / 3
+        avg_score = (trust + understanding + actionability) / 3
         
         print(f"\n--- USER FEEDBACK RECEIVED ---")
         print(f"Trust: {trust}/5 | Understanding: {understanding}/5 | Actionability: {actionability}/5")
-        print(f"XEQ Score: {xeq_score:.2f}/5.0")
+        print(f"Average Explanation Quality Score: {avg_score:.2f}/5.0")
         print(f"------------------------------\n")
         
-        return jsonify({"success": True, "xeq_score": xeq_score})
+        return jsonify({"success": True, "quality_score": avg_score})
         
     except Exception as e:
         return jsonify({"success": False, "error": str(e)})

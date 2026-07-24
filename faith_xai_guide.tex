@@ -1,0 +1,831 @@
+\documentclass[12pt, a4paper]{article}
+
+% ============================================================
+% PACKAGES
+% ============================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+% ============================================================
+% STYLING
+% ============================================================
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black,
+}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.97,0.97,0.97}
+\definecolor{accentblue}{RGB}{41, 98, 255}
+\definecolor{accentred}{RGB}{220, 53, 69}
+
+\lstdefinestyle{pythonstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{accentblue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    language=Python,
+    frame=single,
+    rulecolor=\color{gray!30},
+}
+
+\lstset{style=pythonstyle}
+
+% Interview Q&A box
+\newtcolorbox{interviewbox}[1][]{
+    colback=blue!3,
+    colframe=accentblue,
+    fonttitle=\bfseries,
+    title={#1},
+    arc=2mm,
+    boxrule=0.8pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+}
+
+\newtcolorbox{warningbox}[1][]{
+    colback=red!3,
+    colframe=accentred,
+    fonttitle=\bfseries,
+    title={#1},
+    arc=2mm,
+    boxrule=0.8pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+}
+
+\newtcolorbox{conceptbox}[1][]{
+    colback=green!3,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title={#1},
+    arc=2mm,
+    boxrule=0.8pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textsc{Faith-XAI}}
+\fancyhead[R]{\textsc{End-to-End Technical Guide}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\section}{\Large\bfseries\color{accentblue}}{}{0em}{}[\vspace{-0.5em}\rule{\textwidth}{0.4pt}]
+\titleformat{\subsection}{\large\bfseries}{}{0em}{}
+
+% ============================================================
+% DOCUMENT
+% ============================================================
+\begin{document}
+
+% ------------------------------------------------------------
+% TITLE PAGE
+% ------------------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+
+{\Huge\bfseries\color{accentblue} Faith-XAI}\\[0.5cm]
+{\LARGE Explainable AI for Loan Default Risk Assessment}\\[1.5cm]
+
+{\Large\textsc{End-to-End Technical Documentation}}\\[0.3cm]
+{\Large\textsc{\& Interview Preparation Guide}}\\[2cm]
+
+\rule{0.8\textwidth}{0.4pt}\\[1cm]
+
+{\large
+\textbf{Tech Stack:} Python $\cdot$ TensorFlow/Keras $\cdot$ SHAP $\cdot$ Flask $\cdot$ scikit-learn\\[0.5cm]
+\textbf{Domain:} Financial Risk $\cdot$ Explainable AI (XAI) $\cdot$ Trust Metrics\\[0.5cm]
+\textbf{Architecture:} Modular Python Backend $\cdot$ Flask REST API $\cdot$ Web UI
+}
+
+\vfill
+
+{\large \today}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+% SECTION 1: MOTIVATION & PROBLEM STATEMENT
+% ============================================================
+\section{Motivation \& Problem Statement}
+
+\subsection{The Problem}
+
+In financial lending, machine learning models are increasingly used to assess loan default risk. However, traditional ``black-box'' models (neural networks, gradient boosting) produce a probability score without explaining \textit{why} a particular applicant was flagged as high-risk. This creates two critical issues:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Regulatory compliance}: Financial regulations (e.g., EU's GDPR Article 22, US Equal Credit Opportunity Act) require that automated decisions be explainable to the affected individual.
+    \item \textbf{Trust deficit}: Loan officers and applicants cannot verify whether the model's reasoning is sound, leading to distrust of AI-driven decisions.
+\end{enumerate}
+
+\subsection{What Faith-XAI Does}
+
+Faith-XAI is an end-to-end system that:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Predicts} loan default risk using a neural network trained on the Home Credit Default Risk dataset.
+    \item \textbf{Explains} each prediction using SHAP (SHapley Additive exPlanations) to show which features drove the decision.
+    \item \textbf{Quantifies trust} in the explanation using two novel metrics:
+    \begin{itemize}
+        \item \textit{Faithfulness}: Does removing important features actually change the prediction? (Deletion curve AUC)
+        \item \textit{Robustness}: Are the explanations stable under small perturbations? (Sensitivity analysis)
+    \end{itemize}
+    \item \textbf{Suggests counterfactuals}: ``What would need to change for this decision to flip?''
+    \item \textbf{Serves everything} via a Flask web application with interactive UI.
+\end{enumerate}
+
+\begin{conceptbox}[Key Insight]
+Faith-XAI doesn't just explain predictions --- it \textit{measures how trustworthy its own explanations are}. This is the core differentiator: most XAI systems stop at feature importance; Faith-XAI adds a trust layer on top.
+\end{conceptbox}
+
+% ============================================================
+% SECTION 2: SYSTEM ARCHITECTURE
+% ============================================================
+\section{System Architecture}
+
+\subsection{Module Overview}
+
+The project follows a clean modular pipeline architecture:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llp{7.5cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Lines} & \textbf{Responsibility} \\
+\midrule
+\texttt{src/data\_loader.py} & 38 & Downloads Home Credit dataset via \texttt{kagglehub}; loads \texttt{application\_train.csv} \\
+\texttt{src/preprocessing.py} & 129 & Feature selection (15 features), imputation, label encoding, standard scaling \\
+\texttt{src/model.py} & 46 & Builds \& trains a 4-layer feedforward neural network \\
+\texttt{src/xai\_engine.py} & 157 & SHAP explanations, deletion/insertion curves, sensitivity analysis, trust scoring, counterfactuals \\
+\texttt{src/inference.py} & 95 & Orchestrates: predict $\rightarrow$ explain $\rightarrow$ trust $\rightarrow$ report \\
+\texttt{src/report.py} & 82 & Formats and prints the final audit report \\
+\texttt{app.py} & 196 & Flask web server with \texttt{/predict} and \texttt{/explain} endpoints \\
+\texttt{main.py} & 136 & CLI entry point: training + example inferences \\
+\bottomrule
+\end{tabular}
+\caption{File-level architecture of Faith-XAI}
+\end{table}
+
+\subsection{Data Flow Pipeline}
+
+\begin{verbatim}
+Raw CSV (Home Credit)
+    |
+    v
+[data_loader.py] --- Download via kagglehub, load DataFrame
+    |
+    v
+[preprocessing.py] --- Select 15 features, impute, encode, scale
+    |
+    v
+[model.py] --- Train 4-layer NN (128 -> 64 -> 32 -> 1, sigmoid)
+    |
+    v
+[xai_engine.py] --- For each input:
+    |               1. SHAP KernelExplainer -> feature importance
+    |               2. Deletion curve -> faithfulness score
+    |               3. Perturbation -> robustness score
+    |               4. Trust = (faithfulness + robustness) / 2
+    |               5. Counterfactual search (if high-risk)
+    |
+    v
+[inference.py] --- Orchestrate all steps, produce audit report
+    |
+    v
+[report.py] --- Format and print results
+\end{verbatim}
+
+% ============================================================
+% SECTION 3: DATASET & PREPROCESSING
+% ============================================================
+\section{Dataset \& Preprocessing}
+
+\subsection{The Home Credit Default Risk Dataset}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Source}: Kaggle (\texttt{msojka/home-credit-default-risk})
+    \item \textbf{Size}: $\sim$307,000 rows
+    \item \textbf{Target}: \texttt{TARGET} --- binary (0 = no default, 1 = default)
+    \item \textbf{Class imbalance}: Approximately 92\% class 0, 8\% class 1
+\end{itemize}
+
+\subsection{Feature Selection (15 Features)}
+
+The system selects 15 features from the original 122 columns:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\texttt{NAME\_CONTRACT\_TYPE} & Categorical & Cash loans vs. Revolving loans \\
+\texttt{CODE\_GENDER} & Categorical & Applicant gender \\
+\texttt{FLAG\_OWN\_CAR} & Categorical & Car ownership (Y/N) \\
+\texttt{FLAG\_OWN\_REALTY} & Categorical & Property ownership (Y/N) \\
+\texttt{NAME\_EDUCATION\_TYPE} & Categorical & Education level \\
+\texttt{NAME\_INCOME\_TYPE} & Categorical & Income source type \\
+\texttt{NAME\_FAMILY\_STATUS} & Categorical & Marital status \\
+\texttt{AMT\_INCOME\_TOTAL} & Numeric & Total income \\
+\texttt{AMT\_CREDIT} & Numeric & Credit amount of the loan \\
+\texttt{AMT\_ANNUITY} & Numeric & Loan annuity \\
+\texttt{AMT\_GOODS\_PRICE} & Numeric & Price of goods for which loan is given \\
+\texttt{DAYS\_BIRTH} & Numeric & Client's age (negative days from today) \\
+\texttt{DAYS\_EMPLOYED} & Numeric & Employment duration (negative days) \\
+\texttt{EXT\_SOURCE\_2} & Numeric & External credit score (source 2) \\
+\texttt{EXT\_SOURCE\_3} & Numeric & External credit score (source 3) \\
+\bottomrule
+\end{tabular}
+\caption{The 15 selected features}
+\end{table}
+
+\subsection{Preprocessing Pipeline}
+
+\begin{lstlisting}[caption={Preprocessing steps (from \texttt{preprocessing.py})}]
+# 1. Separate numeric and categorical columns
+numeric_cols = df.select_dtypes(include=[np.number]).columns
+cat_cols = df.select_dtypes(include=['object']).columns
+
+# 2. Imputation
+imputer_num = SimpleImputer(strategy='median')   # Numeric: median
+imputer_cat = SimpleImputer(strategy='most_frequent')  # Categorical: mode
+
+# 3. Label Encoding (categorical -> integer)
+label_encoders = {}
+for col in cat_cols:
+    le = LabelEncoder()
+    df[col] = le.fit_transform(df[col].astype(str))
+    label_encoders[col] = le
+
+# 4. Standard Scaling (zero mean, unit variance)
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+\end{lstlisting}
+
+\begin{conceptbox}[Improved Error Handling]
+In \texttt{preprocessing.py}, unseen categorical labels during inference are handled with a specific \texttt{ValueError} catch that (a) logs a warning with the unseen value and column name, and (b) falls back to the most frequent known class from the encoder. This prevents silent data corruption while remaining robust to new categories.
+\end{conceptbox}
+
+% ============================================================
+% SECTION 4: THE NEURAL NETWORK MODEL
+% ============================================================
+\section{Neural Network Model}
+
+\subsection{Architecture}
+
+The model is a simple feedforward neural network:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Layer} & \textbf{Units} & \textbf{Activation} & \textbf{Purpose} \\
+\midrule
+Dense 1 & 128 & ReLU & Feature extraction \\
+Dense 2 & 64 & ReLU & Dimensionality reduction \\
+Dense 3 & 32 & ReLU & Abstract representation \\
+Dense 4 (Output) & 1 & Sigmoid & Binary probability $\in [0, 1]$ \\
+\bottomrule
+\end{tabular}
+\caption{Neural network architecture}
+\end{table}
+
+\subsection{Training Configuration}
+
+\begin{lstlisting}[caption={Model training (from \texttt{model.py})}]
+model = Sequential([
+    Dense(128, activation='relu', input_shape=(n_features,)),
+    Dense(64, activation='relu'),
+    Dense(32, activation='relu'),
+    Dense(1, activation='sigmoid')
+])
+
+model.compile(
+    optimizer='adam',
+    loss='binary_crossentropy',
+    metrics=['accuracy']
+)
+
+history = model.fit(
+    X_train, y_train,
+    validation_split=0.2,
+    epochs=20,
+    batch_size=64
+)
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Optimizer}: Adam (adaptive learning rate)
+    \item \textbf{Loss}: Binary cross-entropy (standard for binary classification)
+    \item \textbf{Train/test split}: 80/20 with stratification
+    \item \textbf{Decision threshold}: 0.15 (lowered from default 0.5 to catch more defaults --- recall-focused)
+\end{itemize}
+
+\begin{conceptbox}[Why threshold = 0.15?]
+In loan default prediction, a \textbf{false negative} (approving a defaulter) is far more costly than a \textbf{false positive} (rejecting a good applicant). Lowering the threshold from 0.5 to 0.15 increases recall at the expense of precision --- a standard practice in credit risk.
+\end{conceptbox}
+
+% ============================================================
+% SECTION 5: XAI COMPONENTS
+% ============================================================
+\section{Explainability Components (XAI Engine)}
+
+This is the core of the project. The XAI engine has five components:
+
+\subsection{Component 1: SHAP Feature Importance}
+
+\textbf{SHAP} (SHapley Additive exPlanations) is grounded in cooperative game theory. Each feature is treated as a ``player'' in a game, and its Shapley value represents its marginal contribution to the prediction.
+
+\begin{lstlisting}[caption={SHAP implementation (from \texttt{xai\_engine.py})}]
+# Use 100 background samples for the explainer
+background = shap.sample(X_train, 100)
+
+# KernelExplainer works with any model (model-agnostic)
+explainer = shap.KernelExplainer(
+    model.predict,   # The prediction function
+    background        # Background dataset
+)
+
+# Get SHAP values for a single input
+shap_values = explainer.shap_values(input_sample)
+\end{lstlisting}
+
+\textbf{Why KernelExplainer?}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Model-agnostic}: Works with any model (NN, tree, SVM)
+    \item \textbf{Theoretically grounded}: Based on Shapley values from game theory
+    \item \textbf{Trade-off}: Slower than tree-specific or gradient-based explainers, but more flexible
+\end{itemize}
+
+\textbf{Output}: A vector of SHAP values $\phi = [\phi_1, \phi_2, ..., \phi_{15}]$ where each $\phi_i$ represents how much feature $i$ pushed the prediction away from the base rate.
+
+\begin{equation}
+    f(x) = \phi_0 + \sum_{i=1}^{15} \phi_i
+\end{equation}
+
+where $\phi_0$ is the expected prediction over the background dataset.
+
+\subsection{Component 2: Faithfulness (Deletion Curve)}
+
+\textbf{Question}: ``If SHAP says feature $X$ is the most important, does removing $X$ actually change the prediction?''
+
+\textbf{Method}: Progressively remove features in order of SHAP importance (most important first), replacing each with the background mean. Measure how the prediction changes.
+
+\begin{lstlisting}[caption={Deletion curve (from \texttt{xai\_engine.py})}]
+def deletion_curve(model, x, ranked_features, background_mean):
+    scores = []
+    x_modified = x.copy()
+    
+    for i, feature in enumerate(ranked_features):
+        # Replace feature with background mean
+        col_idx = FEATURE_NAMES.index(feature)
+        x_modified[0, col_idx] = background_mean[col_idx]
+        
+        # Get new prediction
+        pred = model.predict(x_modified, verbose=0)[0][0]
+        scores.append(float(pred))
+    
+    return scores
+\end{lstlisting}
+
+\textbf{Faithfulness Score}:
+\begin{equation}
+    \text{Deletion AUC} = \int_0^1 \text{prediction}(k) \, dk
+\end{equation}
+\begin{equation}
+    \text{Faithfulness} = 1 - \text{Deletion AUC}
+\end{equation}
+
+\begin{conceptbox}[Intuition]
+If the explanation is faithful, removing the most important features first should cause the prediction to drop \textit{quickly}. A sharp drop = low AUC = high faithfulness. If removing ``important'' features doesn't change the prediction, the explanation is not faithful.
+\end{conceptbox}
+
+\subsection{Component 3: Robustness (Sensitivity Analysis)}
+
+\textbf{Question}: ``If I slightly perturb the input, do the SHAP explanations stay the same?''
+
+\textbf{Method}: Add small Gaussian noise ($\sigma = 0.01$) to the input 10 times, compute SHAP values each time, and measure the variance.
+
+\begin{lstlisting}[caption={Sensitivity analysis (from \texttt{xai\_engine.py})}]
+def compute_sensitivity(model, explainer, x, 
+                         n_perturbations=10, noise=0.01):
+    all_shap = []
+    for _ in range(n_perturbations):
+        # Add small noise to numeric features
+        x_noisy = x.copy()
+        x_noisy += np.random.normal(0, noise, x.shape)
+        
+        shap_vals = explainer.shap_values(x_noisy)
+        all_shap.append(shap_vals)
+    
+    # Sensitivity = mean std across all features
+    sensitivity = np.mean(np.std(all_shap, axis=0))
+    return float(sensitivity)
+\end{lstlisting}
+
+\textbf{Robustness Score}:
+\begin{equation}
+    \text{Sensitivity} = \frac{1}{n} \sum_{i=1}^{n} \text{std}(\phi_i^{(1)}, \phi_i^{(2)}, ..., \phi_i^{(10)})
+\end{equation}
+\begin{equation}
+    \text{Robustness} = 1 - \text{Sensitivity}
+\end{equation}
+
+A robust explanation should not change significantly under small input perturbations.
+
+\subsection{Component 4: Trust Score}
+
+The trust score combines faithfulness and robustness into a single metric:
+
+\begin{equation}
+    \boxed{\text{Trust Score} = \frac{\text{Faithfulness} + \text{Robustness}}{2}}
+\end{equation}
+
+\begin{lstlisting}[caption={Trust score computation (from \texttt{xai\_engine.py})}]
+def compute_trust_score(deletion_auc, sensitivity):
+    faithfulness = 1 - deletion_auc
+    robustness = 1 - sensitivity
+    trust = (faithfulness + robustness) / 2
+
+    if trust >= 0.75:
+        label = "Highly Trustworthy"
+    elif trust >= 0.5:
+        label = "Moderately Trustworthy"
+    else:
+        label = "Low Trust"
+
+    return {
+        "faithfulness_score": faithfulness,
+        "robustness_score": robustness,
+        "trust_score": trust,
+        "trust_label": label
+    }
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Trust Score Range} & \textbf{Label} \\
+\midrule
+$\geq 0.75$ & Highly Trustworthy \\
+$\geq 0.50$ & Moderately Trustworthy \\
+$< 0.50$ & Low Trust \\
+\bottomrule
+\end{tabular}
+\caption{Trust score classification}
+\end{table}
+
+\subsection{Component 5: Counterfactual Explanations}
+
+\textbf{Question}: ``What's the smallest change to this applicant's profile that would flip the decision from High Risk to Low Risk?''
+
+\textbf{Method}: Grid search over two actionable features:
+\begin{itemize}[leftmargin=*]
+    \item \texttt{AMT\_INCOME\_TOTAL}: Increase by 10\% steps
+    \item \texttt{AMT\_CREDIT}: Decrease by 10\% steps
+\end{itemize}
+
+\begin{lstlisting}[caption={Counterfactual generation (from \texttt{xai\_engine.py})}]
+def generate_counterfactuals(user_input, model, scaler,
+                              label_encoders, imputer_num,
+                              imputer_cat, threshold=0.15):
+    counterfactuals = []
+    
+    # Try increasing income
+    for pct in range(10, 110, 10):
+        modified = user_input.copy()
+        new_income = modified["AMT_INCOME_TOTAL"] * (1 + pct/100)
+        modified["AMT_INCOME_TOTAL"] = new_income
+        x = preprocess_input(modified, scaler, ...)
+        prob = model.predict(x, verbose=0)[0][0]
+        if prob < threshold:
+            counterfactuals.append(
+                f"Increase income to {new_income:.0f} "
+                f"(+{pct}%) -> prob={prob:.4f}"
+            )
+            break
+    
+    # Try decreasing credit
+    for pct in range(10, 110, 10):
+        modified = user_input.copy()
+        new_credit = modified["AMT_CREDIT"] * (1 - pct/100)
+        modified["AMT_CREDIT"] = new_credit
+        # ... same logic
+    
+    return counterfactuals
+\end{lstlisting}
+
+\begin{conceptbox}[Why only income and credit?]
+These are the two features most directly ``actionable'' by the applicant. Features like \texttt{DAYS\_BIRTH} (age) or \texttt{EXT\_SOURCE\_2} (external credit score) are either immutable or not directly controllable.
+\end{conceptbox}
+
+% ============================================================
+% SECTION 6: WEB APPLICATION
+% ============================================================
+\section{Web Application (Flask)}
+
+\subsection{Architecture}
+
+The web app uses a standard Flask + vanilla JavaScript architecture:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Backend}: Flask with two main endpoints:
+    \begin{itemize}
+        \item \texttt{POST /predict} --- Accepts 15 features, returns risk score + decision
+        \item \texttt{POST /explain} --- Returns SHAP values, trust score, counterfactuals
+    \end{itemize}
+    \item \textbf{Frontend}: Single-page HTML with JavaScript for form handling and result display
+    \item \textbf{Styling}: Custom CSS (311 lines)
+\end{itemize}
+
+\subsection{API Flow}
+
+\begin{verbatim}
+User fills form (15 fields)
+    |
+    v
+JavaScript collects form data -> POST /predict
+    |
+    v
+Flask backend:
+    1. preprocess_input() -> scale/encode
+    2. model.predict() -> probability
+    3. SHAP explainer -> feature importance
+    4. deletion_curve() -> faithfulness
+    5. compute_sensitivity() -> robustness
+    6. compute_trust_score() -> trust label
+    7. generate_counterfactuals() -> suggestions
+    |
+    v
+JSON response -> JavaScript renders results
+\end{verbatim}
+
+% ============================================================
+% SECTION 7: TECHNICAL DECISIONS & TRADE-OFFS
+% ============================================================
+\section{Technical Decisions \& Trade-offs}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{3.5cm}p{4.5cm}p{5cm}@{}}
+\toprule
+\textbf{Decision} & \textbf{Why} & \textbf{Trade-off} \\
+\midrule
+KernelExplainer over DeepExplainer & Model-agnostic; works if model is swapped & $O(2^n)$ complexity; slow for many features \\
+\addlinespace
+Threshold = 0.15 & Higher recall for defaults (cost-sensitive) & More false positives; lower precision \\
+\addlinespace
+100 SHAP background samples & Balance between accuracy and speed & More samples = better approximation but slower \\
+\addlinespace
+4-layer NN over XGBoost & Demonstrates deep learning XAI challenges & A tree model might have better raw accuracy \\
+\addlinespace
+Grid search counterfactuals & Simple, interpretable, guaranteed termination & Doesn't find optimal counterfactual; only varies 2 features \\
+\addlinespace
+15 features from 122 & Keeps explanations interpretable & May lose predictive signal from dropped features \\
+\bottomrule
+\end{tabular}
+\caption{Key technical decisions and their trade-offs}
+\end{table}
+
+% ============================================================
+% SECTION 8: KNOWN LIMITATIONS
+% ============================================================
+\section{Known Limitations}
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{No test suite}: Zero automated tests exist. In production, you'd want unit tests for preprocessing, integration tests for the pipeline, and regression tests for model accuracy.
+    
+    \item \textbf{KernelExplainer is slow}: Computing SHAP values for a single input takes several seconds due to the kernel sampling approach. For real-time serving, consider \texttt{DeepExplainer} or \texttt{GradientExplainer}.
+    
+    \item \textbf{Trust score is unvalidated}: The formula $T = (F + R) / 2$ is a reasonable heuristic, but it hasn't been validated against human judgments of explanation quality. The equal weighting is arbitrary.
+    
+    \item \textbf{Counterfactuals are naive}: Grid search over 2 features is a simplistic approach. State-of-the-art methods (DiCE, Alibi) search the full feature space with diversity constraints.
+    
+    \item \textbf{No class imbalance handling}: The dataset is 92\% / 8\% imbalanced. No SMOTE, class weights, or stratified sampling is applied during training.
+    
+    \item \textbf{Label encoding is ordinal}: Using \texttt{LabelEncoder} for categorical features like education level implies an ordering that may not exist. One-hot encoding would be more appropriate.
+\end{enumerate}
+
+\begin{conceptbox}[Previously Fixed Issues]
+The following issues were identified during code audit and have been resolved:
+\begin{itemize}
+    \item Bare \texttt{except:} block in preprocessing $\to$ replaced with \texttt{ValueError} handling with logged warnings
+    \item Missing \texttt{flask} dependency in \texttt{requirements.txt} $\to$ added
+    \item Dead code file \texttt{xai.py} (619 lines, Colab export) $\to$ deleted
+    \item Fake hardcoded user feedback ratings (``XEQ simulation'') $\to$ removed entirely
+    \item Counterfactual default threshold mismatch (0.5 vs 0.15) $\to$ fixed to 0.15
+\end{itemize}
+\end{conceptbox}
+
+% ============================================================
+% SECTION 9: INTERVIEW Q&A
+% ============================================================
+\newpage
+\section{Interview Questions \& Answers}
+
+\subsection{Project Overview Questions}
+
+\begin{interviewbox}[Q1: What is Faith-XAI and why did you build it?]
+\textbf{Answer}: Faith-XAI is an explainable AI system for loan default risk assessment. I built it to address the gap between prediction accuracy and interpretability in financial ML. Most models give you a probability, but in regulated industries like banking, you need to explain \textit{why} a loan was denied. Faith-XAI not only explains predictions using SHAP but also quantifies \textit{how trustworthy} those explanations are using faithfulness and robustness metrics.
+\end{interviewbox}
+
+\begin{interviewbox}[Q2: Walk me through the end-to-end pipeline.]
+\textbf{Answer}: 
+\begin{enumerate}[leftmargin=*]
+    \item Load the Home Credit dataset ($\sim$307K rows, 122 columns)
+    \item Select 15 interpretable features, impute missing values, encode categoricals, scale numerics
+    \item Train a 4-layer feedforward neural network (128$\to$64$\to$32$\to$1) with sigmoid output
+    \item For each prediction, compute SHAP values using KernelExplainer
+    \item Evaluate faithfulness via deletion curves and robustness via perturbation analysis
+    \item Combine into a trust score and generate counterfactual suggestions
+    \item Serve everything through a Flask web app
+\end{enumerate}
+\end{interviewbox}
+
+\begin{interviewbox}[Q3: Why did you choose a neural network over XGBoost or logistic regression?]
+\textbf{Answer}: Honestly, for pure accuracy on tabular data, XGBoost would likely outperform this neural network. I chose a neural network specifically because XAI is \textit{harder} for neural networks --- they're the quintessential ``black box.'' The project's value is in the explainability layer, not the raw prediction. Using a model that's already interpretable (like a decision tree) would make the XAI component trivial and less interesting.
+\end{interviewbox}
+
+\subsection{SHAP \& Explainability Questions}
+
+\begin{interviewbox}[Q4: What are Shapley values and why are they theoretically grounded?]
+\textbf{Answer}: Shapley values come from cooperative game theory. Imagine each feature as a ``player'' in a game where the ``payout'' is the model's prediction. The Shapley value of a feature is its average marginal contribution across \textit{all possible coalitions} of features. It's the only attribution method that satisfies four desirable properties simultaneously: efficiency (values sum to the prediction), symmetry (equal features get equal values), dummy (irrelevant features get zero), and additivity.
+\end{interviewbox}
+
+\begin{interviewbox}[Q5: Why KernelExplainer instead of DeepExplainer or TreeExplainer?]
+\textbf{Answer}: KernelExplainer is model-agnostic --- it treats the model as a black box and only needs the predict function. This means if I swap the neural network for XGBoost tomorrow, the explanation code doesn't change. DeepExplainer uses gradient-based approximations specific to deep learning, which is faster but less flexible. TreeExplainer is exact but only works for tree-based models. I chose flexibility over speed since this is a demonstration project, not a real-time serving system.
+\end{interviewbox}
+
+\begin{interviewbox}[Q6: What does a SHAP value of $-0.05$ for \texttt{EXT\_SOURCE\_2} mean?]
+\textbf{Answer}: It means that this applicant's \texttt{EXT\_SOURCE\_2} value \textit{pushes the default probability down by 0.05} compared to the average prediction over the background dataset. In other words, this feature is contributing to a \textit{lower risk} assessment for this specific applicant. A positive SHAP value would mean it's increasing the risk.
+\end{interviewbox}
+
+\begin{interviewbox}[Q7: What's the difference between local and global explainability?]
+\textbf{Answer}: Local explainability explains a single prediction --- ``why was \textit{this} applicant denied?'' Global explainability explains the model's overall behavior --- ``which features does the model rely on most in general?'' Faith-XAI primarily does local explainability (per-applicant SHAP values), though you can aggregate SHAP values across many inputs to get global feature importance.
+\end{interviewbox}
+
+\subsection{Trust Metrics Questions}
+
+\begin{interviewbox}[Q8: Explain your faithfulness metric. How does the deletion curve work?]
+\textbf{Answer}: Faithfulness measures whether the explanation is honest about which features matter. I rank features by their absolute SHAP value (most important first), then progressively remove them by replacing each with the background mean. After each removal, I measure the prediction. If the explanation is faithful, removing the ``most important'' feature should cause the largest prediction drop. I compute the AUC under this deletion curve --- a lower AUC means the prediction dropped quickly, meaning faithfulness is high. The faithfulness score is $1 - \text{AUC}$.
+\end{interviewbox}
+
+\begin{interviewbox}[Q9: Explain your robustness metric. Why perturbation-based?]
+\textbf{Answer}: Robustness measures whether the explanation is stable. I add small Gaussian noise ($\sigma = 0.01$) to the input 10 times, compute SHAP values each time, and measure the standard deviation of each feature's SHAP value across the 10 runs. If the SHAP values change wildly under tiny perturbations, the explanation isn't reliable. Robustness = $1 - \text{mean sensitivity}$. I chose perturbation-based analysis because it's model-agnostic and directly tests what we care about: explanation stability.
+\end{interviewbox}
+
+\begin{interviewbox}[Q10: Why is your trust score a simple average? Isn't that too naive?]
+\textbf{Answer}: You're right that equal weighting is a simplification. In a production system, you'd want to validate the formula against human judgments --- perhaps faithfulness matters more in regulated settings, and robustness matters more in adversarial settings. You could also use a weighted average or a learned combination. I kept it simple because the \textit{concept} of combining faithfulness and robustness into a trust metric is the contribution, not the specific formula.
+\end{interviewbox}
+
+\begin{interviewbox}[Q11: How would you validate that your trust score is meaningful?]
+\textbf{Answer}: I'd run a user study. Show loan officers predictions with high-trust and low-trust explanations and measure: (1) Do they agree with the trust labels? (2) Do they make better decisions when they see the trust score? (3) Does trust score correlate with actual explanation quality measured by deletion AUC independently? If the trust score doesn't correlate with human judgments, the formula needs recalibrating.
+\end{interviewbox}
+
+\subsection{Counterfactual Questions}
+
+\begin{interviewbox}[Q12: How do your counterfactuals work?]
+\textbf{Answer}: For a high-risk applicant, I search for the smallest change to their profile that would flip the decision to low-risk. I use a grid search over two actionable features: income (increased in 10\% steps) and credit amount (decreased in 10\% steps). For example: ``If your income increased from \$50K to \$65K (+30\%), your risk would drop below the threshold.'' I only vary features the applicant can realistically change.
+\end{interviewbox}
+
+\begin{interviewbox}[Q13: What are the limitations of your counterfactual approach?]
+\textbf{Answer}: Three main limitations: (1) I only vary 2 features out of 15 --- the optimal counterfactual might involve changing 3+ features simultaneously. (2) Grid search doesn't find the \textit{minimal} change --- it finds the first change that works at 10\% granularity. (3) I don't check feasibility --- suggesting ``increase income by 100\%'' is technically valid but not actionable. Libraries like DiCE address all three issues with diversity constraints and feasibility checks.
+\end{interviewbox}
+
+\subsection{Technical Deep-Dive Questions}
+
+\begin{interviewbox}[Q14: Why a threshold of 0.15 instead of 0.5?]
+\textbf{Answer}: In credit risk, a false negative (approving a defaulter) is much more expensive than a false positive (rejecting a good applicant). Lowering the threshold to 0.15 increases recall --- we catch more actual defaults at the cost of rejecting some good applicants. In practice, this threshold would be tuned based on the bank's cost matrix: the ratio of the cost of default to the cost of lost business.
+\end{interviewbox}
+
+\begin{interviewbox}[Q15: You're using LabelEncoder for categorical features. What's wrong with that?]
+\textbf{Answer}: LabelEncoder assigns integers sequentially --- for example, ``Higher education'' = 0, ``Secondary'' = 1, ``Lower secondary'' = 2. This implies an ordinal relationship that may not exist, and the neural network can interpret ``Lower secondary'' being numerically larger than ``Higher education'' as meaningful. One-hot encoding would be more correct. I used LabelEncoder for simplicity, but in production I'd switch to one-hot encoding or target encoding.
+\end{interviewbox}
+
+\begin{interviewbox}[Q16: How do you handle missing values?]
+\textbf{Answer}: Numeric features are imputed with the median, and categorical features with the mode (most frequent value). I chose median over mean for numerics because the Home Credit data has skewed distributions (income, credit amounts), and median is robust to outliers. These imputers are fit on the training data only and saved via \texttt{joblib} to prevent data leakage during inference.
+\end{interviewbox}
+
+\begin{interviewbox}[Q17: Your model has no dropout or regularization. Isn't that a problem?]
+\textbf{Answer}: Yes, in production it would be. The 4-layer network with no dropout or batch normalization is prone to overfitting, especially on the minority class. I'd add dropout (e.g., 0.3) between dense layers, apply class weights to handle the 92/8 imbalance, and use early stopping with a validation set. The current model prioritizes simplicity for the XAI demonstration.
+\end{interviewbox}
+
+\begin{interviewbox}[Q18: How would you handle the class imbalance (92\% / 8\%)?]
+\textbf{Answer}: Several approaches: (1) \texttt{class\_weight=\{0: 1, 1: 11.5\}} in \texttt{model.fit()} to penalize misclassifying the minority class. (2) SMOTE to oversample the minority class in feature space. (3) Stratified k-fold cross-validation to ensure each fold maintains the 92/8 ratio. (4) Use AUC-ROC or F1-score instead of accuracy as the primary metric, since accuracy is misleading with severe imbalance.
+\end{interviewbox}
+
+\subsection{Architecture \& Design Questions}
+
+\begin{interviewbox}[Q19: Why did you structure the code as separate modules?]
+\textbf{Answer}: Separation of concerns. Each module has one job: \texttt{data\_loader} handles I/O, \texttt{preprocessing} handles feature engineering, \texttt{model} handles training, \texttt{xai\_engine} handles explainability. This means I can swap the model (e.g., replace NN with XGBoost) without touching the XAI code, or change the explanation method without touching preprocessing. It also makes each module independently testable.
+\end{interviewbox}
+
+\begin{interviewbox}[Q20: How would you deploy this to production?]
+\textbf{Answer}: (1) Containerize with Docker. (2) Replace the Flask dev server with Gunicorn/uWSGI behind Nginx. (3) Pre-compute SHAP background data and cache the explainer to avoid re-fitting on every request. (4) Add request validation, rate limiting, and authentication. (5) Set up model versioning with MLflow or DVC. (6) Add monitoring: track prediction drift, explanation distribution shifts, and trust score degradation over time. (7) Write comprehensive tests.
+\end{interviewbox}
+
+\begin{interviewbox}[Q21: If SHAP is too slow for real-time, what alternatives would you use?]
+\textbf{Answer}: (1) \texttt{DeepExplainer} or \texttt{GradientExplainer} --- uses backpropagation, much faster for neural networks. (2) LIME --- fits a local linear model, typically faster than SHAP. (3) Integrated Gradients --- gradient-based, very fast, but only for differentiable models. (4) Pre-compute explanations for common input patterns and serve from cache. (5) Use approximate SHAP with fewer background samples (trade accuracy for speed).
+\end{interviewbox}
+
+\subsection{Behavioral / Soft Questions}
+
+\begin{interviewbox}[Q22: What would you do differently if you rebuilt this project?]
+\textbf{Answer}: Four things: (1) Add automated tests from day one --- unit tests for preprocessing, integration tests for the pipeline. (2) Use one-hot encoding instead of label encoding for categoricals. (3) Handle class imbalance with SMOTE or class weights. (4) Use DiCE for counterfactuals instead of my grid search. I already did a cleanup pass where I removed 619 lines of dead Colab code, fixed a bare \texttt{except} block, added missing Flask dependency, and removed hardcoded fake user feedback ratings.
+\end{interviewbox}
+
+\begin{interviewbox}[Q23: What's the hardest technical challenge you solved in this project?]
+\textbf{Answer}: Getting the faithfulness metric right. The deletion curve seems simple --- remove features one by one --- but the details matter: \textit{what do you replace the feature with?} Using zero is wrong because zero might be meaningful in scaled data. Using the mean across the dataset is wrong because it changes the distribution. I settled on replacing with the background mean from the SHAP explainer's reference dataset, which maintains consistency with how SHAP computes attributions.
+\end{interviewbox}
+
+\begin{interviewbox}[Q24: How would you extend this to handle multiple loan types?]
+\textbf{Answer}: I'd train category-specific models (one for cash loans, one for revolving credit) since the risk factors differ. The SHAP pipeline stays the same --- it's model-agnostic. I'd add a routing layer that selects the appropriate model based on \texttt{NAME\_CONTRACT\_TYPE}, and the trust scoring framework works identically for each sub-model. The counterfactual search might need different actionable features per loan type.
+\end{interviewbox}
+
+\begin{interviewbox}[Q25: A colleague says ``just use a decision tree, it's inherently interpretable.'' How do you respond?]
+\textbf{Answer}: That's a valid point for simple cases. But: (1) Decision trees sacrifice accuracy on complex data --- the neural network captures non-linear interactions that a shallow tree misses. (2) Deep trees are \textit{not} interpretable --- a tree with 500+ leaves is just as opaque as a neural network. (3) Even interpretable models benefit from SHAP --- it provides consistent, additive attributions that global feature importance plots don't. (4) The trust metrics (faithfulness, robustness) are valuable regardless of model type --- they tell you whether \textit{any} explanation method is reliable.
+\end{interviewbox}
+
+\subsection{Curveball Questions}
+
+\begin{interviewbox}[Q26: Can SHAP explanations be gamed or manipulated?]
+\textbf{Answer}: Yes. An adversarial model could be designed to produce misleading SHAP values --- for example, a model that uses a ``forbidden'' feature (like race) but routes its influence through a correlated ``proxy'' feature (like zip code). SHAP would show zip code as important, hiding the true discriminatory feature. This is an active research area called ``fairwashing.'' My robustness metric partially addresses this --- if the explanations are unstable, that's a red flag --- but it doesn't fully prevent adversarial explanations.
+\end{interviewbox}
+
+\begin{interviewbox}[Q27: Your trust score gives equal weight to faithfulness and robustness. When would that be wrong?]
+\textbf{Answer}: In high-stakes regulatory settings (e.g., GDPR right to explanation), faithfulness matters more --- you need the explanation to accurately reflect the model's reasoning. In adversarial settings (e.g., explaining fraud detection to potential fraudsters), robustness matters more --- you don't want small perturbations to reveal what the model is really looking at. A production system should let the domain expert set the weighting based on their risk profile.
+\end{interviewbox}
+
+\begin{interviewbox}[Q28: What metrics would you track in production to know if the model is degrading?]
+\textbf{Answer}: (1) \textbf{Prediction drift}: Is the distribution of predicted probabilities shifting over time? (2) \textbf{Feature drift}: Are input feature distributions changing? (3) \textbf{Trust score degradation}: If average trust scores drop, the explanations are becoming less reliable, which often signals the model is hitting out-of-distribution inputs. (4) \textbf{Actual default rate vs. predicted}: Once ground truth arrives (defaults happen 6--12 months later), compare with predictions. (5) \textbf{SHAP feature ranking stability}: If the top features change month-to-month, the model may be overfitting to noise.
+\end{interviewbox}
+
+% ============================================================
+% SECTION 10: QUICK REFERENCE
+% ============================================================
+\newpage
+\section{Quick Reference Card}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+Language & Python 3.10 \\
+ML Framework & TensorFlow / Keras \\
+XAI Library & SHAP (KernelExplainer) \\
+Web Framework & Flask \\
+Dataset & Home Credit Default Risk ($\sim$307K rows) \\
+Features Used & 15 (7 categorical, 8 numeric) \\
+Model & 4-layer Dense NN (128$\to$64$\to$32$\to$1) \\
+Output & Sigmoid (binary probability) \\
+Threshold & 0.15 (recall-focused) \\
+SHAP Background & 100 samples \\
+Sensitivity Runs & 10 perturbations, $\sigma = 0.01$ \\
+Trust Formula & $T = (F + R) / 2$ \\
+Counterfactual Method & Grid search (income $\uparrow$, credit $\downarrow$, 10\% steps) \\
+Total LOC & $\sim$2,370 \\
+Test Coverage & 0\% (known limitation) \\
+\bottomrule
+\end{tabular}
+\caption{Project quick reference}
+\end{table}
+
+\end{document}

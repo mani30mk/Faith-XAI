@@ -70,12 +70,5 @@ def print_audit_report(report):
     else:
         print("   ✅ No actions needed (Already Low Risk).")
 
-    # 5. User Feedback
-    if 'user_study' in report:
-        print(f"\n5. USER FEEDBACK (XEQ Scale)")
-        print("-" * 50)
-        ratings = report['user_study']['user_ratings']
-        print(f"   • Trust: {ratings.get('trust')}/5 | Understanding: {ratings.get('understanding')}/5 | Actionability: {ratings.get('actionability')}/5")
-        print(f"   • XEQ Score: {report['user_study']['xeq_score']:.2f}/5.0")
-    
     print("="*60 + "\n")
+

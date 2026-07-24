@@ -73,7 +73,7 @@ def generate_counterfactuals(
     label_encoders,
     imputer_num,
     imputer_cat,
-    threshold=0.5
+    threshold=0.15
 ):
     """
     Actionability: Search for changes to flip High Risk -> Low Risk
@@ -125,32 +125,4 @@ def generate_counterfactuals(
     
     return cf_results
 
-def simulate_user_study(audit_report):
-    """
-    Human-Centered Evaluation (XEQ Scale Simulation)
-    """
-    print("\n--- [SIMULATED USER STUDY] ---")
-    print("Please evaluate the explanation above based on the XEQ Scale:")
-    
-    try:
-        # Check if running in non-interactive environment (simple check)
-        import os
-        if os.getenv("KAGGLE_KERNEL_RUN_TYPE") == "Batch":
-             ratings = {"trust": 4, "understanding": 4, "actionability": 5}
-             print("(Batch mode detected, using mock ratings)")
-        else:
-             # Commented out input to prevent hanging during automated tests
-             ratings = {"trust": 4, "understanding": 4, "actionability": 4}
-             print("(Simulating user input: 4/5 for all metrics)")
-             
-    except:
-        ratings = {"trust": 3, "understanding": 3, "actionability": 3}
 
-    xeq_score = np.mean(list(ratings.values()))
-    
-    print(f"User Feedback Recorded: XEQ Score = {xeq_score:.2f}/5.0")
-    
-    return {
-        "user_ratings": ratings,
-        "xeq_score": xeq_score
-    }

@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 // Update display
                 document.getElementById(`${ratingType}-rating-value`).textContent = `${value}/5`;
-                updateXEQScore();
+                updateQualityScore();
             });
         });
 
@@ -224,18 +224,18 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    function updateXEQScore() {
+    function updateQualityScore() {
         const values = Object.values(ratings);
         const filledCount = values.filter(v => v > 0).length;
 
         if (filledCount === 0) {
-            document.getElementById('xeq-score').textContent = '0.00/5.0';
+            document.getElementById('quality-score').textContent = '0.00/5.0';
             return;
         }
 
         const sum = values.reduce((a, b) => a + b, 0);
         const avg = sum / 3;
-        document.getElementById('xeq-score').textContent = `${avg.toFixed(2)}/5.0`;
+        document.getElementById('quality-score').textContent = `${avg.toFixed(2)}/5.0`;
     }
 
     // Feedback submission
@@ -283,7 +283,7 @@ document.addEventListener('DOMContentLoaded', function () {
         Object.keys(ratings).forEach(key => ratings[key] = 0);
         document.querySelectorAll('.star').forEach(s => s.classList.remove('active'));
         document.querySelectorAll('.rating-value').forEach(el => el.textContent = '0/5');
-        document.getElementById('xeq-score').textContent = '0.00/5.0';
+        document.getElementById('quality-score').textContent = '0.00/5.0';
         document.getElementById('feedback-message').classList.add('hidden');
         const feedbackBtn = document.getElementById('submit-feedback');
         feedbackBtn.disabled = false;

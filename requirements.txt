@@ -6,3 +6,5 @@ joblib
 kagglehub
 shap
 matplotlib
+flask
+flask-cors

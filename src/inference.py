@@ -4,7 +4,7 @@ import pandas as pd
 from .preprocessing import preprocess_input, FEATURE_NAMES
 from .xai_engine import (
     deletion_curve, insertion_curve, compute_sensitivity, 
-    compute_trust_score, generate_counterfactuals, simulate_user_study
+    compute_trust_score, generate_counterfactuals
 )
 from .report import generate_text_explanation, generate_audit_report
 
@@ -87,8 +87,5 @@ def infer_loan_decision(
         counterfactuals=counterfactuals
     )
     
-    # Run User Study Simulation
-    study_results = simulate_user_study(report)
-    report["user_study"] = study_results
-    
     return report
+

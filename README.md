@@ -19,7 +19,6 @@
 - 🔍 **Transparent Explanations** — SHAP-based feature importance analysis
 - 🛡️ **Trust Metrics** — Faithfulness and robustness scores for explanations
 - 💡 **Actionable Insights** — Counterfactual suggestions to improve outcomes
-- ⭐ **User Feedback** — XEQ scale for explanation quality assessment
 
 ---
 
@@ -32,7 +31,6 @@
 | **Trust Assessment** | Faithfulness (deletion AUC) and Robustness (sensitivity) metrics |
 | **Counterfactuals** | Actionable changes to flip high-risk decisions |
 | **Interactive UI** | Modern dark-themed web dashboard |
-| **User Feedback** | Star rating system for Trust, Understanding, Actionability |
 
 ---
 
@@ -68,13 +66,14 @@ Clean, organized form for entering loan application details.
 ### Prerequisites
 - Python 3.8+
 - pip
+- Kaggle API credentials
 
 ### Installation
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/FAITH-XAI.git
-cd FAITH-XAI
+git clone https://github.com/mani30mk/Faith-XAI.git
+cd Faith-XAI
 
 # Create virtual environment
 python -m venv venv
@@ -85,13 +84,21 @@ source venv/bin/activate  # Linux/Mac
 pip install -r requirements.txt
 ```
 
-### Download Dataset
-Download the [Home Credit Default Risk](https://www.kaggle.com/c/home-credit-default-risk) dataset from Kaggle and place `application_train.csv` in the project root.
+### Configure Kaggle API (Required)
+
+The dataset is downloaded automatically via `kagglehub`, which requires Kaggle credentials:
+
+1. Go to [kaggle.com](https://www.kaggle.com) → Account → Create New API Token
+2. This downloads a `kaggle.json` file
+3. Place it in the correct location:
+   - **Linux/Mac**: `~/.kaggle/kaggle.json`
+   - **Windows**: `C:\Users\<YourUsername>\.kaggle\kaggle.json`
+4. Set permissions (Linux/Mac only): `chmod 600 ~/.kaggle/kaggle.json`
 
 ### Run the Application
 
 ```bash
-# Train model (first run only)
+# Train model + run inference examples (first run downloads ~166MB dataset)
 python main.py
 
 # Start web server
@@ -109,7 +116,6 @@ FAITH-XAI/
 ├── app.py                  # Flask web server
 ├── main.py                 # CLI entry point (training + inference)
 ├── requirements.txt        # Python dependencies
-├── application_train.csv   # Dataset (download from Kaggle)
 │
 ├── src/                    # Core modules
 │   ├── __init__.py

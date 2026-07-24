@@ -117,10 +117,17 @@ def preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_ca
     # Encode
     for col in CATEGORICAL_COLS:
         try:
-             df[col] = label_encoders[col].transform(df[col].astype(str))
-        except:
-             # Fallback for unseen labels
-             df[col] = 0 
+            df[col] = label_encoders[col].transform(df[col].astype(str))
+        except ValueError as e:
+            # Handle unseen labels by mapping them to the most frequent known class
+            import warnings
+            warnings.warn(
+                f"Unseen label in column '{col}': {df[col].values}. "
+                f"Defaulting to first known class. Original error: {e}"
+            )
+            df[col] = label_encoders[col].transform(
+                [label_encoders[col].classes_[0]]
+            )[0]
 
     # Scale
     df[NUMERICAL_COLS] = scaler.transform(df[NUMERICAL_COLS])
