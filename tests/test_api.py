@@ -84,7 +84,8 @@ def test_predict_and_explain_happy_path(client):
     data_exp = res_exp.get_json()
     assert data_exp["success"] is True
     assert "top_features" in data_exp
-    assert "trust_score" in data_exp
+    assert "faithfulness_percentile" in data_exp
+    assert "top3_stability_sigma_010" in data_exp
     assert "faithfulness" in data_exp
     assert "robustness" in data_exp
 
@@ -104,4 +105,25 @@ def test_explainer_reproducibility(client):
     res2 = client.post('/explain', json=payload).get_json()
     
     assert res1["top_features"] == res2["top_features"]
-    assert res1["trust_score"] == res2["trust_score"]
+    assert res1["faithfulness_percentile"] == res2["faithfulness_percentile"]
+    assert res1["top3_stability_sigma_010"] == res2["top3_stability_sigma_010"]
+
+
+@pytest.mark.slow
+def test_explainer_multi_applicant_reproducibility(client):
+    """
+    Verifies reproducibility across multiple distinct applicant profiles (Check 3).
+    Ensures identical SHAP rankings, faithfulness percentiles, and stability scores.
+    """
+    test_cases = [
+        {"income": 50000, "credit": 800000, "annuity": 45000, "goods_price": 750000, "age": 22, "years_employed": 1, "ext_source_2": 0.15, "ext_source_3": 0.12},
+        {"income": 350000, "credit": 200000, "annuity": 12000, "goods_price": 200000, "age": 52, "years_employed": 20, "ext_source_2": 0.75, "ext_source_3": 0.82},
+        {"income": 120000, "credit": 150000, "annuity": 7500, "goods_price": 150000, "age": 29, "years_employed": 3, "ext_source_2": 0.42, "ext_source_3": 0.58},
+    ]
+    for payload in test_cases:
+        res1 = client.post('/explain', json=payload).get_json()
+        res2 = client.post('/explain', json=payload).get_json()
+        assert res1["top_features"] == res2["top_features"]
+        assert res1["faithfulness_percentile"] == res2["faithfulness_percentile"]
+        assert res1["top3_stability_sigma_010"] == res2["top3_stability_sigma_010"]
+

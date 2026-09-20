@@ -350,19 +350,22 @@ history = model.fit(
 
 \begin{itemize}[leftmargin=*]
     \item \textbf{Optimizer}: Adam (adaptive learning rate)
-    \item \textbf{Loss}: Binary cross-entropy (standard for binary classification)
+    \item \textbf{Loss}: Binary cross-entropy with automated \texttt{class\_weight} handling
     \item \textbf{Train/val/test split}: 3-way split (64\% train, 16\% validation, 20\% test) with stratification
-    \item \textbf{Decision threshold}: $\tau^* = 0.55$ (cost-optimal on validation set under $10 \cdot \text{FN} + 1 \cdot \text{FP}$)
+    \item \textbf{Decision threshold}: $\tau^* = 0.51$ (cost-optimal on validation set under $10 \cdot \text{FN} + 1 \cdot \text{FP}$, validation cost 27,231)
+    \item \textbf{Probability calibration}: Platt sigmoid scaling fit on 16\% validation set with display threshold $\tau_{\text{cal}} = 0.088741 \approx 1/11$
 \end{itemize}
 
-\begin{conceptbox}[Why threshold = 0.55? (Validation-Set Cost Optimization)]
-In loan default prediction, a \textbf{false negative} (approving a defaulter) is substantially more harmful than a \textbf{false positive} (denying a creditworthy applicant). However, arbitrarily setting $\tau = 0.15$ introduces severe collateral damage: it misclassifies over 86\% of good borrowers (53,183 false positives on test).
+\begin{conceptbox}[Why threshold = 0.51? (Validation-Set Cost Optimization \& Dual Thresholds)]
+In loan default prediction, a \textbf{false negative} (approving a defaulter) is substantially more harmful than a \textbf{false positive} (denying a creditworthy applicant). However, arbitrarily setting $\tau = 0.15$ introduces severe collateral damage: it misclassifies over 88\% of good borrowers (54,398 false positives on test).
 
 To resolve this rigorously, we execute a fine-grained sweep ($\tau \in [0.05, 0.95]$ in 0.01 increments) on a strictly held-out \textbf{validation set} (49,202 samples) minimizing an asymmetric cost matrix ($C_{\text{FN}} = 10$, $C_{\text{FP}} = 1$):
 \begin{equation}
-    \tau^* = \arg\min_{\tau} \left( 10 \cdot \text{FN}(\tau) + 1 \cdot \text{FP}(\tau) \right) = 0.55
+    \tau^* = \arg\min_{\tau} \left( 10 \cdot \text{FN}(\tau) + 1 \cdot \text{FP}(\tau) \right) = 0.51 \quad (\text{Validation Cost} = 27,231)
 \end{equation}
-Operating at $\tau^* = 0.55$ slashes false alarms from 53,183 down to 14,697 (a 72.4\% reduction) while maintaining solid recall (62.09\%) and reducing total expected financial loss from 53,733 to 33,517 on the test set.
+Operating at $\tau^* = 0.51$ slashes false alarms from 54,398 down to 16,095 (a 70.4\% reduction) while capturing 63.34\% of defaults and lowering total test set cost from 54,678 down to 34,295.
+
+\textbf{Decision Agreement via Platt Calibration:} Credit decisions and SHAP attributions operate strictly on the raw model score at $\tau^* = 0.51$. For transparent presentation to loan officers, Platt scaling maps raw scores into calibrated probabilities. Setting the calibrated display threshold to $\tau_{\text{cal}} = \text{Platt}(0.51) = 0.088741$ mathematically guarantees 100\% decision agreement between raw and calibrated risk representations.
 \end{conceptbox}
 
 \subsection{Empirical Test Set Evaluation}
@@ -372,16 +375,17 @@ Evaluated on the held-out test set ($N = 61,503$ applicants, 4,965 defaults):
 \centering
 \begin{tabular}{@{}llll@{}}
 \toprule
-\textbf{Metric} & \textbf{Optimal ($\tau^* = 0.55$)} & \textbf{Default ($\tau = 0.50$)} & \textbf{Legacy ($\tau = 0.15$)} \\
+\textbf{Metric} & \textbf{Optimal ($\tau^* = 0.51$)} & \textbf{Default ($\tau = 0.50$)} & \textbf{Legacy ($\tau = 0.15$)} \\
 \midrule
-AUC-ROC & \textbf{0.7426} & 0.7426 & 0.7426 \\
-PR-AUC & \textbf{0.2284} & 0.2284 & 0.2284 \\
-Recall (Default Detection) & \textbf{62.09\%} (3,083 / 4,965) & 69.55\% (3,453 / 4,965) & 98.89\% (4,910 / 4,965) \\
-Precision & \textbf{17.34\%} & 15.45\% & 8.45\% \\
-F1-Score & \textbf{0.2711} & 0.2529 & 0.1557 \\
-False Positives (False Alarms) & \textbf{14,697} & 18,894 & 53,183 \\
-False Negatives (Missed Defaults) & 1,882 & 1,512 & \textbf{55} \\
-Total Expected Cost ($10 \cdot \text{FN} + 1 \cdot \text{FP}$) & \textbf{33,517} & 34,014 & 53,733 \\
+AUC-ROC & \textbf{0.7373} & 0.7373 & 0.7373 \\
+PR-AUC & \textbf{0.2192} & 0.2192 & 0.2192 \\
+Recall (Default Detection) & \textbf{63.34\%} (3,145 / 4,965) & 66.34\% (3,294 / 4,965) & 99.44\% (4,937 / 4,965) \\
+Precision & \textbf{16.35\%} & 15.81\% & 8.32\% \\
+F1-Score & \textbf{0.2599} & 0.2553 & 0.1536 \\
+False Positives (False Alarms) & \textbf{16,095} & 17,536 & 54,398 \\
+False Negatives (Missed Defaults) & 1,820 & 1,671 & \textbf{28} \\
+Test Expected Cost ($10 \cdot \text{FN} + 1 \cdot \text{FP}$) & \textbf{34,295} & 34,246 & 54,678 \\
+Validation Cost ($N = 49,202$) & \textbf{27,231} (Minimum) & 27,249 & 43,842 \\
 \bottomrule
 \end{tabular}
 \caption{Empirical model performance on 61,503 held-out test applicants across thresholds}
@@ -451,131 +455,104 @@ def deletion_curve(model, x, ranked_features, background_mean):
     return scores
 \end{lstlisting}
 
-\textbf{Faithfulness Formulation (v2 Overhaul)}:
+\textbf{Faithfulness Evolution (v1 $\to$ v2 $\to$ v3 Combinatorial Oracle)}:
 
-In v1, faithfulness was defined as $1 - \text{Deletion AUC}$. However, this metric lacked a baseline: for low-risk applicants where the initial score is already low ($p \approx 0.10$), the deletion curve is bounded by $0.10$, trivially producing an AUC $\approx 0.08$ and an artificially inflated faithfulness score of $0.92$, even if the SHAP ordering was no better than random guessing.
-
-To address this, \textbf{v2 introduces a random-ranking ablation baseline}:
-\begin{equation}
-    \boxed{\text{Faithfulness}_{\text{v2}} = \text{clip}\left( \frac{\text{AUC}_{\text{del}}^{\text{random}} - \text{AUC}_{\text{del}}^{\text{shap}}}{\text{AUC}_{\text{del}}^{\text{random}}}, \, 0, \, 1 \right)}
-\end{equation}
-where $\text{AUC}_{\text{del}}^{\text{random}}$ is the mean deletion AUC across 5 random feature ablation orderings.
-
-\begin{conceptbox}[Intuition: Relative Improvement Over Random Baseline]
 \begin{itemize}[leftmargin=*]
-    \item \textbf{1.0}: Perfect faithfulness --- removing features in SHAP order collapses the model's confidence immediately, outperforming random ablation completely.
-    \item \textbf{0.0}: Degenerate explanation --- SHAP-ordered deletion performs no better than shuffling feature deletion order randomly.
-    \item \textbf{Clamped to 0}: If SHAP ordering performs worse than random (pathological), it is clamped at zero.
+    \item \textbf{v1 Flaw ($1 - \text{Deletion AUC}$)}: Lacked a baseline. For low-risk borrowers where initial probability is near zero ($p \approx 0.05$), the curve is trivially squashed, yielding an artificial faithfulness score of $\approx 0.95$ even under random feature ordering.
+    \item \textbf{v2 Overhaul (Relative Drop vs Random)}: Compared SHAP deletion against 5 random feature ablation orderings: $(\text{AUC}_{\text{rand}} - \text{AUC}_{\text{shap}}) / \text{AUC}_{\text{rand}}$. However, directional asymmetry remained: deleting features for low-risk applicants had limited dynamic range.
+    \item \textbf{v3 Redesign (Signed Drop \& Exhaustive Combinatorial Oracle)}:
+    \begin{enumerate}[leftmargin=*]
+        \item \textbf{Signed Prediction Drop}:
+        \begin{equation}
+            \Delta_S = \text{sign}(p_0 - \tau^*) \cdot (p_0 - p_S)
+        \end{equation}
+        For High Risk ($p_0 \ge \tau^*$), removing risk drivers drops risk toward 0 ($\Delta_S > 0$). For Low Risk ($p_0 < \tau^*$), removing protective drivers increases risk toward 1 ($\Delta_S > 0$), fully symmetrizing the evaluation across risk groups.
+        \item \textbf{Exhaustive Combinatorial Oracle}: Evaluates all $\binom{15}{k}$ coalitions:
+        \begin{equation}
+            \Delta_{\text{oracle}}(k) = \max_{S \subseteq \{1,\dots,15\}, |S|=k} \Delta_S
+        \end{equation}
+        For $k=3$, all $\binom{15}{3} = 455$ subsets are evaluated via batched matrix inference; for $k=5$, all $\binom{15}{5} = 3003$ subsets are evaluated.
+        \item \textbf{Primary Pass Criterion (Non-Parametric Percentile Rank $\ge 0.95$)}:
+        \begin{equation}
+            \text{Percentile Rank}_{C(15, 3)}(\Delta_{\text{SHAP}}) \ge 0.95
+        \end{equation}
+        An explanation passes if and only if SHAP top-3 signed drop ranks in the top 5\% of all possible 3-feature combinations for that specific applicant.
+    \end{enumerate}
 \end{itemize}
-\end{conceptbox}
-
-\subsection{Component 3: Robustness (Scale-Free Rank Correlation)}
-
-\textbf{Question}: ``If I slightly perturb the numerical inputs, does the explanation's feature importance ranking remain stable?''
-
-\textbf{Limitations of v1 (L2 Sensitivity)}:
-In v1, robustness was computed as $1 - \text{clip}(\text{L2\_norm}, 0, 1)$. This was flawed in two ways:
-\begin{enumerate}[leftmargin=*]
-    \item \textbf{Scale-dependent}: Models with larger raw SHAP attributions appeared falsely unrobust, even if their top-ranked features were completely stable.
-    \item \textbf{Saturated score}: For small $\sigma=0.01$, L2 distance was always $\approx 0.02$, pegging robustness artificially at $\approx 0.98$ for all applicants.
-\end{enumerate}
-
-\textbf{v2 Formulation (Spearman Rank Correlation + Noise Ceiling)}:
-Instead of raw vector distances, v2 evaluates whether the \textbf{relative ranking of features} is preserved:
-\begin{enumerate}[leftmargin=*]
-    \item \textbf{Seed the explainer} ($s=42$) to eliminate Monte Carlo sampling jitter on the base input, yielding ranking $\mathbf{r}_{\text{base}}$.
-    \item \textbf{Perturb continuous numerical features} 10 times with Gaussian noise ($\sigma=0.01$), keeping categoricals intact to prevent out-of-domain artifacts, yielding perturbed rankings $\mathbf{r}_{\text{noisy}}^{(j)}$.
-    \item \textbf{Measure Spearman rank correlation} $\rho_j = \text{SpearmanR}(\mathbf{r}_{\text{base}}, \mathbf{r}_{\text{noisy}}^{(j)})$.
-    \item \textbf{Subtract explainer noise floor via Noise Ceiling}: Compute the rank correlation between two unseeded runs on the exact same unperturbed input:
-    \begin{equation}
-        \text{Noise Ceiling} = \text{SpearmanR}(\mathbf{r}_{\text{unseeded}}^{(1)}, \mathbf{r}_{\text{unseeded}}^{(2)})
-    \end{equation}
-    \item \textbf{Scale-Free Robustness Score}:
-    \begin{equation}
-        \boxed{\text{Robustness}_{\text{v2}} = \text{clip}\left( \frac{\min_{j=1}^{10} \rho_j}{\text{Noise Ceiling}}, \, 0, \, 1 \right)}
-    \end{equation}
-\end{enumerate}
-
-\subsection{Component 4: Unified Trust Score}
-
-The overall trust score combines relative faithfulness and scale-free robustness:
-
-\begin{equation}
-    \boxed{\text{Trust Score}_{\text{v2}} = 0.5 \cdot \text{Faithfulness}_{\text{v2}} + 0.5 \cdot \text{Robustness}_{\text{v2}}}
-\end{equation}
-
-\begin{lstlisting}[caption={Trust score computation (from \texttt{xai\_engine.py})}]
-def compute_trust_score(auc_del, sensitivity=None, auc_random=None,
-                        robustness_v2=None, weights=None, thresholds=None,
-                        version=None):
-    if version == "v2" and auc_random is not None and robustness_v2 is not None:
-        faithfulness = compute_faithfulness(auc_del, auc_random, version="v2")
-        robustness = float(np.clip(robustness_v2, 0.0, 1.0))
-    else:
-        # Backward-compatible v1 fallback
-        faithfulness = float(1 - normalize(auc_del, 0, 1))
-        robustness = float(1 - normalize(sensitivity, 0, 1.0)) if sensitivity else 0.0
-
-    trust = 0.5 * faithfulness + 0.5 * robustness
-    label = "HIGH TRUST" if trust >= 0.8 else "MEDIUM TRUST" if trust >= 0.6 else "LOW TRUST"
-    return {
-        "trust_score": trust,
-        "faithfulness_score": faithfulness,
-        "robustness_score": robustness,
-        "trust_label": label
-    }
-\end{lstlisting}
 
 \begin{table}[H]
 \centering
-\begin{tabular}{@{}ll@{}}
+\small
+\begin{tabular}{@{}lllll@{}}
 \toprule
-\textbf{Trust Score Range} & \textbf{Operational Decision / Label} \\
+\textbf{Explanation / Method} & \textbf{Mean Percentile} & \textbf{Median Percentile} & \textbf{Pass Rate ($\ge 0.95$)} & \textbf{Wilcoxon $p$-value} \\
 \midrule
-$\geq 0.80$ & \textbf{HIGH TRUST} --- Explanation is faithful and highly robust; safe for automated audit \\
-$0.60 \leq \text{Score} < 0.80$ & \textbf{MEDIUM TRUST} --- Moderate fidelity; recommend secondary loan officer review \\
-$< 0.60$ & \textbf{LOW TRUST} --- Unreliable explanation; reject automated explanation \\
+\textbf{Real SHAP ($k=3$ Primary)} & \textbf{0.7784} (Top 22.2\%) & \textbf{0.8360} & \textbf{38.0\%} (38 / 100) & — \\
+\textbf{Real SHAP ($k=5$ Secondary)} & 0.7421 & 0.8120 & 24.0\% (24 / 100) & — \\
+\textbf{Global Ranking Baseline} & 0.6941 & 0.7187 & 30.0\% (30 / 100) & $p = 1.18 \times 10^{-3}$ \\
+\textbf{(a) Shuffled SHAP Control} & 0.4710 ($\approx 0.50$ Null) & 0.4682 & \textbf{1.0\%} (1 / 100) & $p = 1.96 \times 10^{-13}$ \\
+\textbf{(b) Reversed SHAP Control} & 0.3527 (Inverted) & 0.3168 & \textbf{0.0\%} (0 / 100) & $p = 1.01 \times 10^{-16}$ \\
 \bottomrule
 \end{tabular}
-\caption{Trust score classification thresholds (v2)}
+\caption{Empirical faithfulness v3 distributions and negative controls on 100 test applicants}
 \end{table}
 
-\subsubsection{Empirical Trust Distribution (100 Stratified Test Applicants)}
+\subsection{Component 3: Robustness (Scale-Free Stability \& Headline Benchmark)}
 
-We evaluated the overhauled v2 framework across \textbf{100 stratified test applicants} (50 high-risk [$\hat{p} \ge 0.50$] and 50 low-risk [$\hat{p} < 0.50$]):
+\textbf{Question}: ``If I slightly perturb the numerical inputs, does the explanation's top feature ordering remain stable?''
 
-\begin{table}[H]
-\centering
-\begin{tabular}{@{}lllllll@{}}
-\toprule
-\textbf{Metric} & \textbf{Min} & \textbf{25\%} & \textbf{Median} & \textbf{Mean} & \textbf{Max} & \textbf{Std} \\
-\midrule
-Faithfulness (v2) & 0.0000 & 0.0000 & \textbf{0.0212} & \textbf{0.0531} & 0.2272 & 0.0629 \\
-Faithfulness (v1 Legacy) & 0.3839 & 0.4611 & 0.5053 & 0.5028 & 0.6365 & 0.0541 \\
-Robustness (v2 Scale-Free) & 0.0217 & 0.7811 & \textbf{1.0000} & \textbf{0.8562} & 1.0000 & 0.2278 \\
-Overall Trust Score (v2) & 0.0109 & 0.4043 & \textbf{0.5000} & \textbf{0.4546} & 0.6136 & 0.1197 \\
-\bottomrule
-\end{tabular}
-\caption{Empirical trust metric distribution across 100 stratified test applicants (v2)}
-\end{table}
+\textbf{v3 Robustness Formulation}:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Perturbation Scope (Numerical Only)}: Gaussian noise $\mathcal{N}(0, \sigma^2)$ is added strictly to continuous numerical features (8 columns: \texttt{AMT\_INCOME\_TOTAL}, \texttt{AMT\_CREDIT}, \texttt{AMT\_ANNUITY}, \texttt{AMT\_GOODS\_PRICE}, \texttt{YEARS\_BIRTH}, \texttt{YEARS\_EMPLOYED}, \texttt{EXT\_SOURCE\_2}, \texttt{EXT\_SOURCE\_3}). Categorical features (7 columns) receive zero noise to preserve valid category space.
+    \item \textbf{Top-3 Overlap \& Rank Correlation}: Over 10 trials ($n_{\text{samples}}=1000$), compute average Top-3 driver overlap fraction $\overline{\text{Overlap}}_3 \in [0, 1]$ and average Spearman rank correlation $\bar{r}_s \in [-1, 1]$.
+    \item \textbf{Robustness v3 Metric}:
+    \begin{equation}
+        \boxed{\text{Robustness}_{\text{v3}}(\sigma) = 0.5 \cdot \overline{\text{Overlap}}_3 + 0.5 \cdot \max(0, \, \bar{r}_s)}
+    \end{equation}
+    \item \textbf{Headline Benchmark at $\sigma = 0.10$}: While $\sigma=0.01$ is standard noise, $\sigma=0.10$ represents a rigorous stress scale serving as the primary headline benchmark.
+\end{enumerate}
 
 \begin{table}[H]
 \centering
 \begin{tabular}{@{}llllll@{}}
 \toprule
-\textbf{Applicant Subgroup} & \textbf{Count} & \textbf{Mean Faithfulness} & \textbf{Mean Robustness} & \textbf{Mean Trust} & \textbf{Labels (H / M / L)} \\
+\textbf{Perturbation Scale ($\sigma$)} & \textbf{Mean Overlap} & \textbf{Median Overlap} & \textbf{Mean Spearman} & \textbf{Median Spearman} & \textbf{Robustness v3} \\
 \midrule
-High Risk ($\hat{p} \geq 0.50$) & 50 & \textbf{0.0852} & 0.8542 & \textbf{0.4697} & 0 / 1 / 49 \\
-Low Risk ($\hat{p} < 0.50$) & 50 & \textbf{0.0210} & 0.8581 & \textbf{0.4395} & 0 / 1 / 49 \\
+$\sigma = 0.00$ (Deterministic) & \textbf{1.0000} & 1.0000 & \textbf{1.0000} & 1.0000 & \textbf{1.0000} \\
+$\sigma = 0.01$ (Standard Noise) & \textbf{0.9967} & 1.0000 & \textbf{0.9151} & 0.9436 & \textbf{0.9559} \\
+$\sigma = 0.05$ & \textbf{0.9600} & 0.9667 & \textbf{0.7086} & 0.7303 & \textbf{0.8343} \\
+$\sigma = 0.10$ \textbf{(HEADLINE)} & \textbf{0.9289} & \textbf{0.9667} & \textbf{0.5645} & \textbf{0.5827} & \textbf{0.7467} \\
+$\sigma = 0.20$ (Stress Scale) & \textbf{0.8722} & 0.8667 & \textbf{0.4253} & 0.4357 & \textbf{0.6488} \\
+\textbf{Chance Baseline (Random)} & \textbf{0.2000} & 0.2000 & \textbf{0.0000} & 0.0000 & \textbf{0.1000} \\
 \bottomrule
 \end{tabular}
-\caption{Subgroup fidelity breakdown between high-risk and low-risk borrowers}
+\caption{Robustness sweep and theoretical chance baselines across 30 test applicants ($n_{\text{samples}}=1000$)}
 \end{table}
 
+\begin{conceptbox}[Note on $\sigma=0.01$ Spearman 4-Decimal Match \& Raw Arrays]
+The mean Spearman at $\sigma=0.01$ on the retrained model test cohort is \textbf{0.915107} (rounds to 0.9151), which matches the old cohort mean (\textbf{0.915097}) to 4 decimal places. This is a numerical coincidence: the median Spearman shifted from 0.9509 to \textbf{0.9436}, and the underlying 30-applicant arrays are completely distinct. The complete per-applicant arrays are preserved in \texttt{reports/robustness\_raw\_arrays.json}.
+\end{conceptbox}
+
+\subsection{Component 4: Decoupled Quality Metrics (Elimination of Composite Score)}
+
+In earlier iterations (v1/v2), faithfulness and robustness were averaged into a single ``Composite Trust Score'' with categorical thresholds (HIGH $\ge 0.8$, MEDIUM $\ge 0.6$, LOW $< 0.6$). In the v3 production architecture, **this composite score and combined labels have been completely removed** for two critical reasons:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Orthogonality of Dimensions}: Faithfulness measures whether the explanation accurately reflects the model's predictive reasoning (directional fidelity). Robustness measures whether the explanation is stable against input perturbations (numerical stability). Averaging them obscures pathological failure modes --- for instance, an explanation could be highly stable (robustness = 0.98) but completely unfaithful (faithfulness = 0.10), resulting in an inappropriately inflated composite score.
+    \item \textbf{Actionable Governance}: Loan officers and compliance auditors require independent visibility into both dimensions. The web UI and API provide:
+    \begin{itemize}
+        \item \textbf{Faithfulness Percentile Rank ($k=3$)}: Evaluated against combinatorial oracle; highlighted with a pass badge if $\ge 0.95$.
+        \item \textbf{Top-3 Stability ($\sigma=0.10$)}: Evaluated as empirical top-3 feature retention under perturbation (e.g., 97\% stability).
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{API Serving Architecture \& Latency Benchmarks}
 \begin{itemize}[leftmargin=*]
-    \item \textbf{High- vs. Low-Risk Asymmetry}: High-risk applicants exhibit \textbf{$4.1\times$ higher relative faithfulness} (0.0852 vs. 0.0210) than low-risk applicants. When an applicant has elevated default probability, progressively ablating top SHAP features causes rapid probability deflation relative to random permutation. For low-risk applicants whose risk is already near zero, removing features cannot depress risk further, which the v2 metric correctly identifies as zero marginal explanatory advantage over random ablation.
-    \item \textbf{Scale-Free Robustness}: Normalizing by the Monte Carlo Noise Ceiling ($\text{Mean} = 0.6458$) isolates algorithmic sampling variance from true model input instability, yielding a mean rank robustness of \textbf{0.8562} across applicants.
-    \item \textbf{Elimination of Metric Saturation}: Unlike v1 where 100\% of applicants were artificially clustered into MEDIUM TRUST ($\approx 0.75$), v2 reveals genuine variance across individual profiles (standard deviation 0.1197), distinguishing high-fidelity explanations from those requiring manual underwriter inspection.
+    \item \textbf{Thread Safety}: The SHAP explainer instance is guarded by a thread mutex (\texttt{threading.Lock()}) to ensure serial execution under concurrent Flask worker threads, preventing race conditions during background data perturbation.
+    \item \textbf{Empirical Latencies}:
+    \begin{itemize}
+        \item \texttt{POST /predict} (Fast Inference, no explanation): Mean = \textbf{89.6 ms}, Median = \textbf{87.3 ms} ($N=50$).
+        \item \texttt{POST /explain} (SHAP + Faithfulness + Robustness): Mean = \textbf{2,489.4 ms} ($\sim$2.49 s, $N=10$).
+    \end{itemize}
 \end{itemize}
 
 \subsection{Component 5: Counterfactual Explanations}
@@ -770,20 +747,20 @@ The following issues were identified during code audit and have been resolved:
 
 \subsection{Trust Metrics Questions}
 
-\begin{interviewbox}[Q8: Explain your faithfulness metric. How does the deletion curve work?]
-\textbf{Answer}: Faithfulness measures whether the explanation honestly isolates the features that drive the prediction. In our v2 overhaul, we evaluate deletion curve AUC relative to a random-ranking ablation baseline: $\text{Faithfulness} = \text{clip}((\text{AUC}_{\text{random}} - \text{AUC}_{\text{shap}}) / \text{AUC}_{\text{random}}, 0, 1)$. We progressively ablate features by replacing them with the background reference mean, measuring the drop in prediction. By contrasting against 5 random feature ablation orderings, we ensure that an explanation only earns a high faithfulness score if its SHAP ranking degrades the prediction significantly faster than chance.
+\begin{interviewbox}[Q8: Explain your faithfulness metric. How does the combinatorial oracle work?]
+\textbf{Answer}: Faithfulness measures whether the explanation faithfully isolates the true predictive drivers. In our v3 redesign, we introduced three innovations: (1) \textbf{Signed Prediction Drop}: $\Delta_S = \text{sign}(p_0 - \tau^*) \cdot (p_0 - p_S)$, which harmonizes evaluation for both high-risk and low-risk borrowers. (2) \textbf{Exhaustive Combinatorial Oracle}: We evaluate all $\binom{15}{3} = 455$ subsets ($k=3$) and $\binom{15}{5} = 3003$ subsets ($k=5$) via batched matrix inference to find the true mathematical upper bound $\max_S \Delta_S$. (3) \textbf{Non-Parametric Percentile Rank $\ge 0.95$ Primary Pass Criterion}: An explanation passes if and only if SHAP top-3 signed drop ranks in the top 5\% of all possible 3-feature combinations for that applicant. Real SHAP achieves a \textbf{38.0\%} pass rate ($N=100$) and beats random baselines in 87\% of cases (paired Wilcoxon $p = 3.96 \times 10^{-14}$), while shuffled SHAP negative controls pass only 1.0\% (matching $\alpha=0.05$ type-I error) and reversed SHAP passes 0.0\%.
 \end{interviewbox}
 
-\begin{interviewbox}[Q9: Explain your robustness metric. Why perturbation-based?]
-\textbf{Answer}: Robustness measures explanation stability under minor input noise. In our v2 scale-free reformulation, we add Gaussian perturbations ($\sigma = 0.01$) across 10 trials to continuous numerical features while preserving categorical values. Instead of scale-sensitive L2 distances, we measure the Spearman rank correlation between original and perturbed SHAP rankings. Crucially, we compute the explainer's ``noise ceiling'' --- the correlation between two unseeded runs on the identical unperturbed input --- and normalize the minimum observed correlation by this ceiling: $\text{Robustness} = \text{clip}(\min \rho / \text{ceiling}, 0, 1)$. This isolates true explanation instability from intrinsic Monte Carlo sampling jitter in KernelExplainer.
+\begin{interviewbox}[Q9: Explain your robustness metric. Why $\sigma=0.10$ as headline?]
+\textbf{Answer}: Robustness measures explanation stability under input noise. In v3: (1) We strictly perturb continuous numerical features (8 columns), keeping categoricals intact to avoid invalid categories. (2) We evaluate Top-3 feature identity conservation ($\overline{\text{Overlap}}_3$) and Spearman rank correlation ($\bar{r}_s$) over 10 trials with $n_{\text{samples}}=1000$. (3) While $\sigma=0.01$ demonstrates high baseline stability (overlap 0.9967, Spearman 0.9151), we adopted **$\sigma=0.10$ as the headline benchmark** to test stress resilience. At $\sigma=0.10$, our model retains **92.89\%** top-3 feature overlap (vs. 20.00\% chance baseline) and **0.5645** Spearman correlation (vs. 0.0000 chance baseline).
 \end{interviewbox}
 
-\begin{interviewbox}[Q10: Why is your trust score a simple average? Isn't that too naive?]
-\textbf{Answer}: You're right that equal weighting is a simplification. In a production system, you'd want to validate the formula against human judgments --- perhaps faithfulness matters more in regulated settings, and robustness matters more in adversarial settings. You could also use a weighted average or a learned combination. I kept it simple because the \textit{concept} of combining faithfulness and robustness into a trust metric is the contribution, not the specific formula.
+\begin{interviewbox}[Q10: Why did you remove the Composite Trust Score?]
+\textbf{Answer}: In v1/v2, we averaged faithfulness and robustness into a single composite index with HIGH/MEDIUM/LOW labels. In v3, we removed this composite score because faithfulness (explanatory truthfulness) and robustness (numerical stability) are **orthogonal dimensions**. Blending them obscures critical failure modes --- e.g., an explanation that is completely stable under noise (robustness = 0.98) but points to entirely irrelevant features (faithfulness = 0.10) could receive an acceptable composite score. Instead, we surface decoupled metrics: the non-parametric Faithfulness Percentile Rank and Top-3 Stability at $\sigma=0.10$.
 \end{interviewbox}
 
-\begin{interviewbox}[Q11: How would you validate that your trust score is meaningful?]
-\textbf{Answer}: I'd run a user study. Show loan officers predictions with high-trust and low-trust explanations and measure: (1) Do they agree with the trust labels? (2) Do they make better decisions when they see the trust score? (3) Does trust score correlate with actual explanation quality measured by deletion AUC independently? If the trust score doesn't correlate with human judgments, the formula needs recalibrating.
+\begin{interviewbox}[Q11: How did you validate that your metrics are reliable?]
+\textbf{Answer}: We implemented rigorous negative controls and statistical tests across a 100-applicant test cohort: (1) \textbf{Oracle upper bound}: $\Delta_{\text{oracle}} \ge \Delta_{\text{SHAP}} - 10^{-6}$ verified on 100/100 applicants. (2) \textbf{Shuffled null}: Shuffling SHAP values drops mean percentile rank to 0.4710 ($\approx 0.50$ null expectation) with only a 1.0\% false positive rate at $\alpha=0.05$. (3) \textbf{Reversed ordering}: Inverting SHAP rankings drops percentile rank to 0.3527 with 0\% pass rate. (4) \textbf{Chance baselines}: Top-3 overlap of 0.9289 and Spearman of 0.5645 vastly exceed theoretical chance baselines (0.2000 and 0.0000).
 \end{interviewbox}
 
 \subsection{Counterfactual Questions}
@@ -798,8 +775,8 @@ The following issues were identified during code audit and have been resolved:
 
 \subsection{Technical Deep-Dive Questions}
 
-\begin{interviewbox}[Q14: Why a threshold of 0.55 instead of 0.5 or 0.15?]
-\textbf{Answer}: In credit risk, a false negative (approving a defaulter) is roughly $10\times$ more costly than a false positive (rejecting a creditworthy borrower). In v1, 0.15 was chosen heuristically, but on the test set it generated over 53,000 false alarms (flagging 86\% of borrowers). In our overhaul, we conducted an empirical 3-way split validation-set cost sweep (64\% train, 16\% validation, 20\% test) minimizing the loss function $10 \cdot \text{FN} + 1 \cdot \text{FP}$. The validation-set cost curve reached its absolute global minimum at $\tau^* = 0.55$. On the test set, $\tau^* = 0.55$ captures 62.09\% of defaulters while cutting false alarms by 72.4\% (from 53,183 down to 14,697), lowering total expected cost from 53,733 down to 33,517.
+\begin{interviewbox}[Q14: Why a threshold of 0.51 instead of 0.50 or 0.15?]
+\textbf{Answer}: In credit risk, a false negative (approving a defaulter) is roughly $10\times$ more costly than a false positive (rejecting a creditworthy borrower). In v1, 0.15 was chosen heuristically, but on the test set it generated 54,398 false alarms (flagging 88\% of borrowers as defaulters). In our overhaul, we conducted an empirical 3-way split validation-set cost sweep (64\% train, 16\% validation, 20\% test) minimizing $10 \cdot \text{FN} + 1 \cdot \text{FP}$. The validation-set cost reached its absolute global minimum at $\tau^* = 0.51$ (validation cost 27,231). On the held-out test set ($N=61,503$), $\tau^* = 0.51$ slashes false alarms by 70.4\% (from 54,398 down to 16,095) while capturing 63.34\% of defaulters and lowering total cost to 34,295. Furthermore, setting the Platt calibrated display threshold to $\tau_{\text{cal}} = 0.088741$ guarantees 100\% agreement between raw and calibrated decisions.
 \end{interviewbox}
 
 \begin{interviewbox}[Q15: You're using LabelEncoder for categorical features. What's wrong with that?]
@@ -835,7 +812,7 @@ The following issues were identified during code audit and have been resolved:
 \subsection{Behavioral / Soft Questions}
 
 \begin{interviewbox}[Q22: What would you do differently if you rebuilt this project?]
-\textbf{Answer}: Four key improvements implemented in our v2 overhaul: (1) Add automated tests from day one --- we now have a comprehensive 26-test automated test suite (\texttt{pytest}) with GitHub Actions CI verifying decision boundaries, perturbation bounds, and leakage prevention. (2) Rigorously optimize the decision threshold: rather than using a heuristic 0.15, a validation-set cost sweep picked $\tau^* = 0.55$, cutting false alarms by 72.4\% while minimizing expected default loss. (3) Overhaul trust metrics (v2): baseline-relative faithfulness against random feature orderings and scale-free Spearman rank correlation for robustness. (4) Bounded counterfactual search with dependent loan field co-scaling.
+\textbf{Answer}: Key advancements in our v3 architecture: (1) \textbf{Automated Test Suite}: 35 automated tests (\texttt{pytest}) with fast CI (< 1s) and separated slow cohort tests. (2) \textbf{Validation-Set Threshold Optimization}: Picked $\tau^* = 0.51$ via validation cost minimization (cost = 27,231), slashing false alarms by 70.4\%. (3) \textbf{Exhaustive Combinatorial Oracle}: Symmetrized signed drop evaluated against exhaustive subsets ($\binom{15}{3} = 455$), adopting a non-parametric percentile $\ge 0.95$ primary pass standard verified against negative controls. (4) \textbf{Scale-Free Robustness}: Evaluated at headline $\sigma=0.10$ benchmark against theoretical chance baselines. (5) \textbf{Decoupled Quality Metrics}: Removed arbitrary composite scores and labels. (6) \textbf{Thread Safety \& Latency}: Guarded explainer with mutex lock and benchmarked fast inference (89.6 ms) vs. explanation (2.49 s).
 \end{interviewbox}
 
 \begin{interviewbox}[Q23: What's the hardest technical challenge you solved in this project?]
@@ -878,23 +855,26 @@ The following issues were identified during code audit and have been resolved:
 \midrule
 Language & Python 3.10 \\
 ML Framework & TensorFlow / Keras \\
-XAI Library & SHAP (\texttt{KernelExplainer}) \\
+XAI Library & SHAP (\texttt{KernelExplainer}, Thread-Safe Mutex) \\
 Web Framework & Flask \\
-Dataset & Home Credit Default Risk ($\sim$307K rows) \\
+Dataset & Home Credit Default Risk ($\sim$307K rows; 64/16/20 split) \\
 Features Used & 15 (7 categorical, 8 numeric) \\
 Model & 4-layer Dense NN (128$\to$64$\to$32$\to$1, Sigmoid) \\
-Decision Threshold & $\tau^* = 0.55$ (Validation-set cost-optimal; $10 \cdot \text{FN} + 1 \cdot \text{FP}$) \\
-AUC-ROC / PR-AUC & 0.7426 / 0.2284 (on 61,503 held-out test samples) \\
-Recall @ $\tau^* = 0.55$ & 62.09\% (3,083 / 4,965 defaults; 14,697 FP vs 53,183 at $\tau=0.15$) \\
-Faithfulness (v2) & Relative AUC drop vs random baseline: $(\text{AUC}_{\text{rand}} - \text{AUC}_{\text{shap}}) / \text{AUC}_{\text{rand}}$ \\
-Robustness (v2) & Scale-free Spearman rank correlation / Noise Ceiling ($\sigma = 0.01$) \\
-Trust Formula (v2) & $T = 0.5 \cdot F_{\text{v2}} + 0.5 \cdot R_{\text{v2}}$ (HIGH $\ge 0.8$, MEDIUM $\ge 0.6$, LOW $< 0.6$) \\
+Decision Threshold & $\tau^* = 0.51$ (Validation-set cost-optimal; Val Cost = 27,231) \\
+Calibrated Probability & Platt Sigmoid ($\tau_{\text{cal}} = 0.088741 \approx 1/11$; 100\% Decision Agreement) \\
+AUC-ROC / PR-AUC & 0.7373 / 0.2192 (on 61,503 held-out test samples) \\
+Recall @ $\tau^* = 0.51$ & 63.34\% (3,145 / 4,965 defaults; 16,095 FP vs 54,398 at $\tau=0.15$) \\
+Faithfulness (v3) & Exhaustive Combinatorial Oracle; Primary: $k=3$ Percentile Rank $\ge 0.95$ \\
+Faithfulness Pass Rate & 38.0\% Real SHAP vs. 1.0\% Shuffled Null vs. 0.0\% Reversed ($N=100$) \\
+Robustness (v3) & Top-3 Overlap (0.9289) + Spearman (0.5645) @ $\sigma=0.10$ ($n_{\text{samples}}=1000$) \\
+Chance Baselines & Random Overlap $= 0.2000$, Random Spearman $= 0.0000$ \\
+Explanation Quality & Decoupled Metrics: Faithfulness Percentile \& Top-3 Stability (No Composite) \\
+Latency Benchmarks & Fast \texttt{/predict}: 89.6 ms $\cdot$ Full \texttt{/explain}: 2,489.4 ms ($\sim$2.49 s) \\
 Counterfactual Method & Grid search (income $\uparrow$, credit $\downarrow$, 10\% steps, annuity co-scaling) \\
-Total LOC & $\sim$3,000 \\
-Test Coverage & 26 automated unit \& integration tests (\texttt{pytest}, CI) \\
+Test Coverage & 35 automated tests (30 fast CI < 1s, 5 slow cohort tests with clean skip) \\
 \bottomrule
 \end{tabular}
-\caption{Project quick reference (v2 Framework)}
+\caption{Project quick reference (v3 Framework)}
 \end{table}
 
 \end{document}

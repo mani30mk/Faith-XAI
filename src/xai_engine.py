@@ -1,9 +1,10 @@
+import itertools
 import numpy as np
 import shap
 from scipy.stats import spearmanr
 from .preprocessing import FEATURE_NAMES, NUMERICAL_COLS, CATEGORICAL_COLS, preprocess_input
 from .config import (
-    DECISION_THRESHOLD, TRUST_WEIGHTS, TRUST_THRESHOLDS,
+    DECISION_THRESHOLD, SCORE_THRESHOLD, TRUST_WEIGHTS, TRUST_THRESHOLDS,
     CF_CONFIG, METRIC_VERSION, SHAP_CONFIG, logger
 )
 
@@ -140,6 +141,148 @@ def compute_robustness_v2(model, explainer, x, sigma=0.01, runs=10,
     }
 
 
+# Combinations cache for v3 exhaustive combinatorial evaluation
+_COMBOS_K3 = None
+_COMBOS_K5 = None
+
+def _get_combos(k):
+    global _COMBOS_K3, _COMBOS_K5
+    n_feats = len(FEATURE_NAMES)
+    if k == 3:
+        if _COMBOS_K3 is None:
+            _COMBOS_K3 = list(itertools.combinations(range(n_feats), 3))
+        return _COMBOS_K3
+    elif k == 5:
+        if _COMBOS_K5 is None:
+            _COMBOS_K5 = list(itertools.combinations(range(n_feats), 5))
+        return _COMBOS_K5
+    return list(itertools.combinations(range(n_feats), k))
+
+
+def compute_faithfulness_v3(model, x, shap_vals, background_mean,
+                            k_list=(3, 5), threshold=None, global_importance=None):
+    """
+    v3 Faithfulness:
+    - Exhaustive Oracle over all C(15, k) subsets (batched predict).
+    - Signed prediction drop: sign(p0 - threshold) * (p0 - pk).
+    - Primary Faithfulness: Percentile rank of SHAP top-k among all C(15, k) subsets.
+    - Secondary Faithfulness: Oracle ratio (drop_SHAP / drop_oracle), guarded and unclipped.
+    - Global-ranking baseline comparison.
+    """
+    if threshold is None:
+        threshold = SCORE_THRESHOLD
+
+    p0 = float(model(x, training=False).numpy()[0, 0])
+    sign = 1.0 if p0 >= threshold else -1.0
+    abs_shap = np.abs(shap_vals)
+    real_rank = np.argsort(-abs_shap)
+
+    results = {}
+    for k in k_list:
+        combos = _get_combos(k)
+        m = len(combos)
+        combo_map = {tuple(sorted(c)): i for i, c in enumerate(combos)}
+
+        X_batch = np.repeat(x, m, axis=0)
+        for i, subset in enumerate(combos):
+            X_batch[i, list(subset)] = background_mean[list(subset)]
+
+        p_masked = model(X_batch, training=False).numpy().reshape(-1)
+        all_drops = sign * (p0 - p_masked)
+        drop_oracle = float(np.max(all_drops))
+        drop_random_mean = float(np.mean(all_drops))
+
+        # Real SHAP top-k
+        real_topk = tuple(sorted(real_rank[:k]))
+        drop_real = float(all_drops[combo_map[real_topk]])
+
+        # Percentile rank (fraction of all subsets with signed drop <= drop_real)
+        pct_real = float(np.sum(all_drops <= drop_real) / m)
+
+        # Oracle ratio (guarded against divide-by-near-zero, unclipped)
+        denom = drop_oracle if abs(drop_oracle) > 1e-7 else 1e-7
+        ratio_real = float(drop_real / denom)
+
+        # Global ranking baseline
+        drop_global = None
+        pct_global = None
+        if global_importance is not None:
+            glob_rank = np.argsort(-global_importance)
+            glob_topk = tuple(sorted(glob_rank[:k]))
+            drop_global = float(all_drops[combo_map[glob_topk]])
+            pct_global = float(np.sum(all_drops <= drop_global) / m)
+
+        results[f"k_{k}"] = {
+            "drop_shap": round(drop_real, 4),
+            "drop_oracle": round(drop_oracle, 4),
+            "drop_random_mean": round(drop_random_mean, 4),
+            "drop_global": round(drop_global, 4) if drop_global is not None else None,
+            "percentile_rank": round(pct_real, 4),
+            "percentile_global": round(pct_global, 4) if pct_global is not None else None,
+            "oracle_ratio": round(ratio_real, 4),
+            "oracle_bound_satisfied": bool(drop_oracle >= drop_real - 1e-7),
+            "beats_random": bool(drop_real > drop_random_mean),
+        }
+
+    primary_faith = float(np.mean([results[f"k_{k}"]["percentile_rank"] for k in k_list]))
+    mean_oracle_ratio = float(np.mean([results[f"k_{k}"]["oracle_ratio"] for k in k_list]))
+
+    results["primary_faithfulness"] = round(primary_faith, 4)
+    results["mean_oracle_ratio"] = round(mean_oracle_ratio, 4)
+    return results
+
+
+def compute_robustness_v3(model, explainer, x, sigma=0.01, runs=10,
+                          nsamples=1000, random_seed=42):
+    """
+    v3 Robustness:
+    - Equal blend of mean top-3 overlap and mean Spearman rank correlation.
+    - Consistently seeded across runs.
+    - Robustness = 0.5 * mean_overlap + 0.5 * max(0.0, mean_spearman).
+    """
+    num_indices = [FEATURE_NAMES.index(c) for c in NUMERICAL_COLS if c in FEATURE_NAMES]
+
+    # Base SHAP (seeded)
+    np.random.seed(random_seed)
+    base_shap = _safe_shap_values(explainer, x, nsamples=nsamples)
+    base_rank = _shap_ranking(base_shap)
+    base_top3 = set(base_rank[:3].tolist())
+
+    corrs = []
+    overlaps = []
+
+    for i in range(runs):
+        x_noisy = x.copy()
+        if sigma > 0.0:
+            np.random.seed(random_seed + 1000 + i)
+            noise = np.random.normal(0, sigma, size=len(num_indices))
+            x_noisy[0, num_indices] += noise
+
+        np.random.seed(random_seed)
+        noisy_shap = _safe_shap_values(explainer, x_noisy, nsamples=nsamples)
+        noisy_rank = _shap_ranking(noisy_shap)
+
+        corr = float(spearmanr(base_rank, noisy_rank).statistic)
+        if np.isnan(corr):
+            corr = 0.0
+        corrs.append(corr)
+
+        noisy_top3 = set(noisy_rank[:3].tolist())
+        overlaps.append(len(base_top3 & noisy_top3) / 3.0)
+
+    mean_sp = float(np.mean(corrs))
+    mean_ov = float(np.mean(overlaps))
+    robustness = 0.5 * mean_ov + 0.5 * max(0.0, mean_sp)
+
+    return {
+        "robustness": round(robustness, 4),
+        "mean_spearman": round(mean_sp, 4),
+        "mean_overlap": round(mean_ov, 4),
+        "all_corrs": [round(c, 4) for c in corrs],
+        "all_overlaps": [round(o, 4) for o in overlaps],
+    }
+
+
 def compute_faithfulness(auc_shap, auc_random=None, version=None):
     """
     v1: 1 - normalize(auc_shap, 0, 1)  (absolute, no baseline)
@@ -158,9 +301,10 @@ def normalize(value, min_val, max_val):
     return np.clip((value - min_val) / (max_val - min_val), 0, 1)
 
 
-def compute_trust_score(auc_del, sensitivity=None, auc_random=None,
+def compute_trust_score(auc_del=None, sensitivity=None, auc_random=None,
                         robustness_v2=None, weights=None, thresholds=None,
-                        version=None):
+                        version=None, faithfulness_v3=None, robustness_v3=None,
+                        cutoffs=None):
     """
     Computes the overall trust score from faithfulness and robustness.
 
@@ -170,6 +314,10 @@ def compute_trust_score(auc_del, sensitivity=None, auc_random=None,
     v2 (default when METRIC_VERSION="v2"):
         faithfulness = (auc_random - auc_del) / auc_random
         robustness   = pre-computed rank-correlation score (robustness_v2)
+    v3 (when METRIC_VERSION="v3"):
+        faithfulness = percentile rank of SHAP top-k among all C(15, k) subsets
+        robustness   = 0.5 * mean_overlap + 0.5 * mean_spearman
+        label        = empirically assigned from negative control cutoffs (no arbitrary label)
     """
     if version is None:
         version = METRIC_VERSION
@@ -178,12 +326,35 @@ def compute_trust_score(auc_del, sensitivity=None, auc_random=None,
     if thresholds is None:
         thresholds = TRUST_THRESHOLDS
 
+    if version == "v3":
+        faithfulness = float(faithfulness_v3) if faithfulness_v3 is not None else 0.0
+        robustness = float(robustness_v3) if robustness_v3 is not None else 0.0
+        trust = 0.5 * faithfulness + 0.5 * robustness
+
+        # "No combined label until cut-offs are set from the shuffled/reversed controls."
+        if cutoffs is not None and "faithfulness" in cutoffs and "robustness" in cutoffs:
+            f_pass = faithfulness >= cutoffs["faithfulness"]
+            r_pass = robustness >= cutoffs["robustness"]
+            label = "HIGH TRUST" if (f_pass and r_pass) else "LOW TRUST"
+        else:
+            label = "NO COMBINED LABEL (AWAITING EMPIRICAL CUTOFFS)"
+
+        return {
+            "trust_score": round(trust, 4),
+            "faithfulness_score": round(faithfulness, 4),
+            "robustness_score": round(robustness, 4),
+            "trust_label": label
+        }
+
     if version == "v2" and auc_random is not None and robustness_v2 is not None:
         faithfulness = compute_faithfulness(auc_del, auc_random, version="v2")
         robustness = float(np.clip(robustness_v2, 0.0, 1.0))
     else:
         # v1 fallback
-        faithfulness = float(1 - normalize(auc_del, 0, 1))
+        if auc_del is not None:
+            faithfulness = float(1 - normalize(auc_del, 0, 1))
+        else:
+            faithfulness = 0.0
         if sensitivity is not None:
             robustness = float(1 - normalize(sensitivity, 0, 1.0))
         else:

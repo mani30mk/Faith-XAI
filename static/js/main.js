@@ -94,11 +94,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (result.decision === 'High Risk') {
             decisionCard.className = 'card decision-card high-risk';
-            decisionIcon.textContent = '⚠️';
+            decisionIcon.innerHTML = `
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+            `;
             decisionLabel.textContent = 'HIGH RISK';
         } else {
             decisionCard.className = 'card decision-card low-risk';
-            decisionIcon.textContent = '✓';
+            decisionIcon.innerHTML = `
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            `;
             decisionLabel.textContent = 'LOW RISK';
         }
 
@@ -112,23 +123,39 @@ document.addEventListener('DOMContentLoaded', function () {
             const isUp = feature.direction === 'increases';
             const item = document.createElement('div');
             item.className = 'driver-item';
+            const arrowSvg = isUp
+                ? `<svg class="impact-icon up" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`
+                : `<svg class="impact-icon down" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>`;
             item.innerHTML = `
                 <span class="driver-name">${formatFeatureName(feature.feature)}</span>
                 <div class="driver-impact">
-                    <span class="impact-arrow ${isUp ? 'up' : 'down'}">${isUp ? '↑' : '↓'}</span>
-                    <span>${feature.impact.toFixed(4)}</span>
+                    ${arrowSvg}
+                    <span class="impact-val ${isUp ? 'up' : 'down'}">${feature.impact.toFixed(4)}</span>
                 </div>
             `;
             driversList.appendChild(item);
         });
 
-        // Trust score
-        document.getElementById('trust-value').textContent = result.trust_score.toFixed(2);
-        document.getElementById('trust-label').textContent = result.trust_label;
-        document.getElementById('faith-bar').style.width = `${result.faithfulness * 100}%`;
-        document.getElementById('faith-value').textContent = result.faithfulness.toFixed(2);
-        document.getElementById('robust-bar').style.width = `${result.robustness * 100}%`;
-        document.getElementById('robust-value').textContent = result.robustness.toFixed(2);
+        // Explanation Quality Metrics (no composite score)
+        const faithVal = result.faithfulness_percentile !== undefined ? result.faithfulness_percentile : result.faithfulness;
+        const robustVal = result.top3_stability_sigma_010 !== undefined ? result.top3_stability_sigma_010 : result.robustness;
+        const faithPct = Math.round(faithVal * 100);
+        const robustPct = Math.round(robustVal * 100);
+
+        document.getElementById('faith-bar').style.width = `${faithPct}%`;
+        document.getElementById('faith-value').textContent = faithVal.toFixed(4);
+        const faithBadge = document.getElementById('faith-badge');
+        if (faithBadge) {
+            faithBadge.textContent = faithVal >= 0.95 ? 'In top 5% of feature sets' : `Top ${Math.max(1, 100 - faithPct)}%`;
+            faithBadge.className = `quality-badge ${faithVal >= 0.95 ? 'pass' : 'neutral'}`;
+        }
+
+        document.getElementById('robust-bar').style.width = `${robustPct}%`;
+        document.getElementById('robust-value').textContent = robustVal.toFixed(4);
+        const robustBadge = document.getElementById('robust-badge');
+        if (robustBadge) {
+            robustBadge.textContent = `${robustPct}% Match`;
+        }
 
         // Actionability
         const actionContent = document.getElementById('action-content');
@@ -136,16 +163,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (result.counterfactuals && result.counterfactuals.length > 0) {
             result.counterfactuals.forEach(cf => {
-                const p = document.createElement('p');
-                p.className = 'highlight';
-                p.textContent = '→ ' + cf;
+                const p = document.createElement('div');
+                p.className = 'action-item highlight';
+                p.innerHTML = `
+                    <svg class="action-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    <span>${cf}</span>
+                `;
                 actionContent.appendChild(p);
             });
         } else {
-            const p = document.createElement('p');
+            const p = document.createElement('div');
+            p.className = 'action-item';
             p.textContent = result.decision === 'Low Risk'
-                ? '✓ No actions needed (Already Low Risk)'
-                : '— No simple changes found to reverse this decision.';
+                ? 'No corrective actions required (Application meets Low Risk underwriting criteria).'
+                : 'No viable feature modifications identified within acceptable thresholds to reverse decision.';
             actionContent.appendChild(p);
         }
 

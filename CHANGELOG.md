@@ -49,3 +49,70 @@ All notable changes, bug fixes, and metric upgrades for the FAITH-XAI project ar
 - Created `audit_scratch/threshold_sweep.py` analyzing lending cost tradeoffs.
 - Created `tests/` suite covering threshold consistency, deletion trapezoid rule, trust boundaries, preprocessing leakage, model shapes, counterfactuals, and API endpoints.
 - Added `.github/workflows/ci.yml` for automated CI testing with `pytest`.
+
+---
+
+## What Was Redesigned & Reconciled (v3 Quality Overhaul & Audit)
+
+### 1. Leakage-Free 64/16/20 Model Retraining & Cost Optimization
+- Retrained model strictly on the 64% training split (`application_train.csv`, $N=196,806$), utilizing 16% validation ($N=49,202$) for early stopping and threshold tuning, and touching 20% test ($N=61,503$) once for final evaluation.
+- Reconciled optimal decision threshold to $\tau^* = 0.51$ based on validation-set minimum expected cost ($10 \cdot \text{FN} + 1 \cdot \text{FP} = 27,231$).
+- Reconciled test performance across thresholds:
+  - $\tau^* = 0.51$: Cost = 34,295, Precision = 16.35%, Recall = 63.34% (3,145 defaults), FP = 16,095, FN = 1,820, AUC-ROC = 0.7373, PR-AUC = 0.2192.
+  - $\tau = 0.50$: Cost = 34,246, Precision = 15.81%, Recall = 66.34% (3,294 defaults), FP = 17,536, FN = 1,671.
+  - Legacy $\tau = 0.15$: Cost = 54,678, Precision = 8.32%, Recall = 99.44% (4,937 defaults), FP = 54,398, FN = 28.
+- Documented origin of previous 9.47% precision at $\tau=0.15$ as an artifact of an earlier training run with different random split indexing.
+
+### 2. Probability Calibration with Dual Thresholds
+- Fitted Platt (sigmoid) scaling on the 16% validation split without refitting model parameters (Brier score 0.0628).
+- Retained raw model score for operational decisions ($\tau^* = 0.51$) and SHAP explainer linear efficiency.
+- Served calibrated probability as a display-only field with calibrated threshold $\tau_{\text{cal}} = 0.088741$, mathematically guaranteeing 100% decision agreement between raw and calibrated representations.
+
+### 3. Faithfulness v3: Combinatorial Oracle & Non-Parametric Percentile
+- Redesigned faithfulness using signed prediction drop: $\text{sign}(p_0 - \tau^*) \cdot (p_0 - p_k)$, resolving the directional deletion curve asymmetry for low-risk applicants.
+- Built exhaustive combinatorial oracle evaluating all $\binom{15}{3} = 455$ subsets ($k=3$) and $\binom{15}{5} = 3003$ subsets ($k=5$).
+- Declared **$k=3$ Percentile Rank $\ge 0.95$ as primary pass criterion** (ranking in the top 5% of all possible feature combinations):
+  - Real SHAP pass rate: **38.0%** ($N=100$).
+  - Shuffled SHAP negative control pass rate: **1.0%** (matching $\alpha=0.05$ type-I error rate).
+  - Reversed SHAP negative control pass rate: **0.0%**.
+  - Paired Wilcoxon signed-rank test against random orderings: $p = 3.96 \times 10^{-14}$.
+- Secondary criteria established: $k=5 \ge 0.95$ (24%), joint mean $\ge 0.95$ (28%), conjunction ($k=3 \text{ and } k=5 \ge 0.95$) (19%), and unclipped combinatorial oracle ratio $\Delta_{\text{SHAP}} / \Delta_{\text{oracle}}$.
+
+### 4. Robustness v3: Scale-Free Stability & Chance Baselines
+- Restricted input perturbations strictly to continuous numerical features (8 columns: `AMT_INCOME_TOTAL`, `AMT_CREDIT`, `AMT_ANNUITY`, `AMT_GOODS_PRICE`, `YEARS_BIRTH`, `YEARS_EMPLOYED`, `EXT_SOURCE_2`, `EXT_SOURCE_3`), leaving categorical features (7 columns) untouched.
+- Set headline robustness benchmark at $\sigma=0.10$ ($n_{\text{samples}}=1000$): Mean Top-3 Overlap = **0.9289** (Median = 0.9667), Mean Spearman = **0.5645**, Robustness v3 Score = **0.7467**.
+- Added theoretical chance baselines: Random Top-3 Overlap $= 3/15 = \mathbf{0.2000}$, Random Spearman $= \mathbf{0.0000}$, Chance Robustness $= \mathbf{0.1000}$.
+- Recomputed $\sigma=0.01$ stability from raw per-applicant arrays and reconciled the 4-decimal mean Spearman match (0.915107 vs. old cohort 0.915097): confirmed numerical coincidence with distinct underlying arrays and medians (0.9436 vs. 0.9509). Dumped raw arrays to `reports/robustness_raw_arrays.json`.
+
+### 5. API & UI Hardening: Removal of Composite Trust Score
+- Completely removed the heuristic "Composite Trust Score" and arbitrary "HIGH/MEDIUM/LOW" categorical labels from API payloads and frontend dashboard.
+- Display decoupled metrics directly: Faithfulness Percentile Rank and Top-3 Stability at $\sigma=0.10$.
+- Replaced global `np.random.seed` with a thread-safe explainer lock (`threading.Lock()`) and deterministic per-request RNG instances.
+
+### 6. Performance Benchmarking & Test Suite Optimization
+- Empirically benchmarked production endpoint latencies:
+  - Fast inference (`POST /predict`): Mean **89.6 ms**, Median **87.3 ms** ($N=50$).
+  - Full explanation (`POST /explain`): Mean **2,489.4 ms** (~2.49 s, $N=10$).
+- Tagged 100-applicant cohort and oracle verification tests with `@pytest.mark.slow`.
+- Added clean skip logic in `tests/test_negative_controls.py` so that fresh checkouts without pre-cached reports skip cleanly and fast CI runs in under 1 second.
+
+---
+
+## Release v3.0 (Final Verification & Hardening)
+
+### 1. Robustness Cohort Disjointness Verified
+- Compared pre-retrained robustness cohort (`reports/validity_checks.json`) against retrained robustness cohort (`reports/robustness_raw_arrays.json`): confirmed **0 / 30 (0.0%) shared indices**.
+- Confirmed the 4-decimal match in mean Spearman (0.9151) is a numerical coincidence across completely disjoint applicant samples with distinct medians (0.9436 vs. 0.9509).
+
+### 2. Serving Explainer Alignment & Parameter Disclosure
+- Aligned background sampling in `app.py` to sample strictly from the clean 64% training split with pinned `random_state=42`.
+- Explicitly documented the serving profile (`nsamples=200`, `runs=3, nsamples=100` at $\sigma=0.10$) vs. offline audit profile (`nsamples=1000`, `runs=10, nsamples=1000` across 5 sigmas) in `README.md`.
+
+### 3. Explainer Determinism & Multi-Applicant Testing
+- Verified 100% reproducibility of `/explain` across 5 distinct borrower profiles (identical top features, faithfulness percentiles, and stability scores).
+- Added dedicated `test_explainer_multi_applicant_reproducibility` test to `tests/test_api.py` marked `@pytest.mark.slow`.
+
+### 4. UI Copy Refinement & Governance Transparency
+- Reworded the UI faithfulness badge from `"Top 5% (Pass)"` to `"In top 5% of feature sets"` in `static/js/main.js`.
+- Added comprehensive "Known Limitations" section in `README.md` covering off-distribution mean replacement, single-dataset scope, finite cohort sizes, lack of formal fairness audit, `CODE_GENDER` feature presence, proxy explanation metrics, and process-level lock serialization.
+- Documented the benchmark host hardware (Windows 11, Intel Core i5-12500H, 8 GB RAM).

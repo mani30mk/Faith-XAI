@@ -22,16 +22,19 @@ def build_model(input_shape):
     )
     return model
 
-def train_model(model, X_train, y_train, X_test=None, y_test=None, epochs=20, batch_size=64, use_class_weight=True):
+def train_model(model, X_train, y_train, X_test=None, y_test=None,
+                X_val=None, y_val=None, epochs=20, batch_size=64,
+                use_class_weight=True):
     """
     Trains the neural network model with class imbalance handling.
-    If X_test and y_test are omitted, performs an 80/20 stratified split.
+
+    Validation strategy (in priority order):
+      1. If X_val/y_val provided → use as validation_data (proper 3-way split).
+      2. If X_test/y_test provided (legacy) → use validation_split=0.1 from X_train.
+      3. If neither → use validation_split=0.1 from X_train.
+
+    Returns (history,) only — does NOT re-split or return modified data.
     """
-    if X_test is None or y_test is None:
-        X_train, X_test, y_train, y_test = train_test_split(
-            X_train, y_train, test_size=0.2, random_state=42, stratify=y_train
-        )
-    
     class_weight = None
     if use_class_weight:
         neg_count = float((y_train == 0).sum())
@@ -48,21 +51,26 @@ def train_model(model, X_train, y_train, X_test=None, y_test=None, epochs=20, ba
         )
     ]
 
-    history = model.fit(
-        X_train, y_train,
-        validation_split=0.1,
+    fit_kwargs = dict(
+        x=X_train, y=y_train,
         epochs=epochs,
         batch_size=batch_size,
         class_weight=class_weight,
         callbacks=callbacks,
-        verbose=1
+        verbose=1,
     )
-    
-    return history, X_train, X_test, y_train, y_test
+
+    if X_val is not None and y_val is not None:
+        fit_kwargs["validation_data"] = (X_val, y_val)
+    else:
+        fit_kwargs["validation_split"] = 0.1
+
+    history = model.fit(**fit_kwargs)
+    return history
 
 def save_model(model, path="./models/black_box_loan_model.keras"):
     model.save(path)
-    print("\n🔥 MODEL TRAINED SUCCESSFULLY")
+    print("\nMODEL TRAINED SUCCESSFULLY")
 
 def load_trained_model(path="./models/black_box_loan_model.keras"):
     return tf.keras.models.load_model(path)

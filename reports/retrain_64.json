@@ -1,0 +1,48 @@
+{
+  "split": "64_16_20",
+  "train_samples": 196806,
+  "val_samples": 49202,
+  "test_samples": 61503,
+  "optimal_threshold": 0.51,
+  "optimal_cost_on_val": 27231.0,
+  "auc_roc": 0.7373,
+  "pr_auc": 0.2192,
+  "test_at_optimal": {
+    "threshold": 0.51,
+    "precision": 0.1635,
+    "recall": 0.6334,
+    "f1": 0.2599,
+    "tp": 3145,
+    "fp": 16095,
+    "tn": 40443,
+    "fn": 1820
+  },
+  "test_at_050": {
+    "threshold": 0.5,
+    "precision": 0.1581,
+    "recall": 0.6634,
+    "f1": 0.2554,
+    "tp": 3294,
+    "fp": 17536,
+    "tn": 39002,
+    "fn": 1671
+  },
+  "test_at_015": {
+    "threshold": 0.15,
+    "precision": 0.0832,
+    "recall": 0.9944,
+    "f1": 0.1536,
+    "tp": 4937,
+    "fp": 54398,
+    "tn": 2140,
+    "fn": 28
+  },
+  "training_epochs": 5,
+  "prob_distribution": {
+    "mean": 0.4294,
+    "std": 0.169,
+    "p25": 0.2972,
+    "p50": 0.4322,
+    "p75": 0.5395
+  }
+}

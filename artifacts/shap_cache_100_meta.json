@@ -1,0 +1,918 @@
+{
+  "created_at": "2026-09-20T14:47:47Z",
+  "model_path": "models/black_box_loan_model.keras",
+  "model_training_split": "64_16_20 (clean 3-way)",
+  "nsamples": 1000,
+  "explainer_seed": 42,
+  "score_threshold": 0.51,
+  "n_applicants": 100,
+  "n_high_risk": 50,
+  "n_low_risk": 50,
+  "cache_file": "shap_cache_100.npy",
+  "shape": [
+    100,
+    15
+  ],
+  "cohort": [
+    {
+      "cohort_pos": 0,
+      "test_idx": 40444,
+      "raw_score": 0.8259,
+      "calibrated_platt": 0.3373,
+      "calibrated_isotonic": 0.3428,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 1,
+      "test_idx": 26896,
+      "raw_score": 0.3797,
+      "calibrated_platt": 0.0469,
+      "calibrated_isotonic": 0.047,
+      "risk_group": "Low Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 2,
+      "test_idx": 55147,
+      "raw_score": 0.5867,
+      "calibrated_platt": 0.127,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 3,
+      "test_idx": 52578,
+      "raw_score": 0.3,
+      "calibrated_platt": 0.0314,
+      "calibrated_isotonic": 0.0311,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 4,
+      "test_idx": 59876,
+      "raw_score": 0.546,
+      "calibrated_platt": 0.1052,
+      "calibrated_isotonic": 0.0997,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 5,
+      "test_idx": 20667,
+      "raw_score": 0.5094,
+      "calibrated_platt": 0.0885,
+      "calibrated_isotonic": 0.0925,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 6,
+      "test_idx": 40992,
+      "raw_score": 0.879,
+      "calibrated_platt": 0.4021,
+      "calibrated_isotonic": 0.4519,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 7,
+      "test_idx": 54166,
+      "raw_score": 0.1508,
+      "calibrated_platt": 0.0146,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 8,
+      "test_idx": 40468,
+      "raw_score": 0.6177,
+      "calibrated_platt": 0.1461,
+      "calibrated_isotonic": 0.1588,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 9,
+      "test_idx": 6600,
+      "raw_score": 0.353,
+      "calibrated_platt": 0.041,
+      "calibrated_isotonic": 0.0366,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 10,
+      "test_idx": 38115,
+      "raw_score": 0.6515,
+      "calibrated_platt": 0.1697,
+      "calibrated_isotonic": 0.1816,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 11,
+      "test_idx": 30098,
+      "raw_score": 0.456,
+      "calibrated_platt": 0.0684,
+      "calibrated_isotonic": 0.0626,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 12,
+      "test_idx": 9653,
+      "raw_score": 0.5283,
+      "calibrated_platt": 0.0968,
+      "calibrated_isotonic": 0.0987,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 13,
+      "test_idx": 3057,
+      "raw_score": 0.3756,
+      "calibrated_platt": 0.046,
+      "calibrated_isotonic": 0.047,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 14,
+      "test_idx": 26396,
+      "raw_score": 0.5394,
+      "calibrated_platt": 0.102,
+      "calibrated_isotonic": 0.0995,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 15,
+      "test_idx": 12044,
+      "raw_score": 0.475,
+      "calibrated_platt": 0.075,
+      "calibrated_isotonic": 0.0651,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 16,
+      "test_idx": 45923,
+      "raw_score": 0.5567,
+      "calibrated_platt": 0.1106,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 17,
+      "test_idx": 55165,
+      "raw_score": 0.4991,
+      "calibrated_platt": 0.0843,
+      "calibrated_isotonic": 0.0752,
+      "risk_group": "Low Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 18,
+      "test_idx": 47192,
+      "raw_score": 0.5723,
+      "calibrated_platt": 0.1189,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 19,
+      "test_idx": 2733,
+      "raw_score": 0.0612,
+      "calibrated_platt": 0.0092,
+      "calibrated_isotonic": 0.0095,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 20,
+      "test_idx": 19801,
+      "raw_score": 0.511,
+      "calibrated_platt": 0.0891,
+      "calibrated_isotonic": 0.0925,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 21,
+      "test_idx": 22648,
+      "raw_score": 0.4579,
+      "calibrated_platt": 0.069,
+      "calibrated_isotonic": 0.0627,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 22,
+      "test_idx": 53740,
+      "raw_score": 0.5784,
+      "calibrated_platt": 0.1223,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 23,
+      "test_idx": 39580,
+      "raw_score": 0.3293,
+      "calibrated_platt": 0.0364,
+      "calibrated_isotonic": 0.0311,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 24,
+      "test_idx": 1437,
+      "raw_score": 0.5742,
+      "calibrated_platt": 0.1199,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 25,
+      "test_idx": 51609,
+      "raw_score": 0.207,
+      "calibrated_platt": 0.0195,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 26,
+      "test_idx": 16430,
+      "raw_score": 0.771,
+      "calibrated_platt": 0.2764,
+      "calibrated_isotonic": 0.2777,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 27,
+      "test_idx": 57709,
+      "raw_score": 0.3338,
+      "calibrated_platt": 0.0373,
+      "calibrated_isotonic": 0.0347,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 28,
+      "test_idx": 17402,
+      "raw_score": 0.5592,
+      "calibrated_platt": 0.1119,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 29,
+      "test_idx": 16941,
+      "raw_score": 0.2761,
+      "calibrated_platt": 0.0278,
+      "calibrated_isotonic": 0.0299,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 30,
+      "test_idx": 31397,
+      "raw_score": 0.5855,
+      "calibrated_platt": 0.1263,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 31,
+      "test_idx": 48048,
+      "raw_score": 0.1791,
+      "calibrated_platt": 0.0169,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 32,
+      "test_idx": 50221,
+      "raw_score": 0.5918,
+      "calibrated_platt": 0.13,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 33,
+      "test_idx": 7581,
+      "raw_score": 0.2223,
+      "calibrated_platt": 0.0211,
+      "calibrated_isotonic": 0.0253,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 34,
+      "test_idx": 44017,
+      "raw_score": 0.8061,
+      "calibrated_platt": 0.3146,
+      "calibrated_isotonic": 0.3428,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 35,
+      "test_idx": 41321,
+      "raw_score": 0.4653,
+      "calibrated_platt": 0.0715,
+      "calibrated_isotonic": 0.0627,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 36,
+      "test_idx": 39244,
+      "raw_score": 0.6134,
+      "calibrated_platt": 0.1434,
+      "calibrated_isotonic": 0.1588,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 37,
+      "test_idx": 29939,
+      "raw_score": 0.1799,
+      "calibrated_platt": 0.017,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 38,
+      "test_idx": 50588,
+      "raw_score": 0.6515,
+      "calibrated_platt": 0.1697,
+      "calibrated_isotonic": 0.1816,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 39,
+      "test_idx": 22175,
+      "raw_score": 0.4185,
+      "calibrated_platt": 0.0569,
+      "calibrated_isotonic": 0.0567,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 40,
+      "test_idx": 3298,
+      "raw_score": 0.5578,
+      "calibrated_platt": 0.1112,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 41,
+      "test_idx": 9346,
+      "raw_score": 0.1689,
+      "calibrated_platt": 0.0161,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 42,
+      "test_idx": 389,
+      "raw_score": 0.8108,
+      "calibrated_platt": 0.3199,
+      "calibrated_isotonic": 0.3428,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 43,
+      "test_idx": 2020,
+      "raw_score": 0.3701,
+      "calibrated_platt": 0.0447,
+      "calibrated_isotonic": 0.0426,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 44,
+      "test_idx": 47318,
+      "raw_score": 0.5107,
+      "calibrated_platt": 0.0891,
+      "calibrated_isotonic": 0.0925,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 45,
+      "test_idx": 51376,
+      "raw_score": 0.4353,
+      "calibrated_platt": 0.0618,
+      "calibrated_isotonic": 0.0567,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 46,
+      "test_idx": 39100,
+      "raw_score": 0.5425,
+      "calibrated_platt": 0.1035,
+      "calibrated_isotonic": 0.0997,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 47,
+      "test_idx": 48471,
+      "raw_score": 0.4102,
+      "calibrated_platt": 0.0546,
+      "calibrated_isotonic": 0.0535,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 48,
+      "test_idx": 33580,
+      "raw_score": 0.7447,
+      "calibrated_platt": 0.2497,
+      "calibrated_isotonic": 0.2486,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 49,
+      "test_idx": 24301,
+      "raw_score": 0.133,
+      "calibrated_platt": 0.0133,
+      "calibrated_isotonic": 0.0095,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 50,
+      "test_idx": 31285,
+      "raw_score": 0.6096,
+      "calibrated_platt": 0.1409,
+      "calibrated_isotonic": 0.1588,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 51,
+      "test_idx": 20199,
+      "raw_score": 0.2263,
+      "calibrated_platt": 0.0216,
+      "calibrated_isotonic": 0.0253,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 52,
+      "test_idx": 1118,
+      "raw_score": 0.6777,
+      "calibrated_platt": 0.1898,
+      "calibrated_isotonic": 0.1971,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 53,
+      "test_idx": 20050,
+      "raw_score": 0.5063,
+      "calibrated_platt": 0.0872,
+      "calibrated_isotonic": 0.0752,
+      "risk_group": "Low Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 54,
+      "test_idx": 50705,
+      "raw_score": 0.7184,
+      "calibrated_platt": 0.2248,
+      "calibrated_isotonic": 0.2199,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 55,
+      "test_idx": 54293,
+      "raw_score": 0.313,
+      "calibrated_platt": 0.0336,
+      "calibrated_isotonic": 0.0311,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 56,
+      "test_idx": 1262,
+      "raw_score": 0.7638,
+      "calibrated_platt": 0.2689,
+      "calibrated_isotonic": 0.2623,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 57,
+      "test_idx": 8740,
+      "raw_score": 0.2138,
+      "calibrated_platt": 0.0202,
+      "calibrated_isotonic": 0.0196,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 58,
+      "test_idx": 24350,
+      "raw_score": 0.715,
+      "calibrated_platt": 0.2217,
+      "calibrated_isotonic": 0.2103,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 59,
+      "test_idx": 29501,
+      "raw_score": 0.4057,
+      "calibrated_platt": 0.0534,
+      "calibrated_isotonic": 0.0535,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 60,
+      "test_idx": 55736,
+      "raw_score": 0.5862,
+      "calibrated_platt": 0.1267,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 61,
+      "test_idx": 50432,
+      "raw_score": 0.4048,
+      "calibrated_platt": 0.0531,
+      "calibrated_isotonic": 0.0535,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 62,
+      "test_idx": 28275,
+      "raw_score": 0.7193,
+      "calibrated_platt": 0.2256,
+      "calibrated_isotonic": 0.2199,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 63,
+      "test_idx": 50719,
+      "raw_score": 0.2874,
+      "calibrated_platt": 0.0295,
+      "calibrated_isotonic": 0.0299,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 64,
+      "test_idx": 18823,
+      "raw_score": 0.7483,
+      "calibrated_platt": 0.2532,
+      "calibrated_isotonic": 0.2486,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 65,
+      "test_idx": 52142,
+      "raw_score": 0.4337,
+      "calibrated_platt": 0.0613,
+      "calibrated_isotonic": 0.0567,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 66,
+      "test_idx": 1108,
+      "raw_score": 0.5508,
+      "calibrated_platt": 0.1076,
+      "calibrated_isotonic": 0.0997,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 67,
+      "test_idx": 25090,
+      "raw_score": 0.2494,
+      "calibrated_platt": 0.0243,
+      "calibrated_isotonic": 0.0253,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 68,
+      "test_idx": 51614,
+      "raw_score": 0.8196,
+      "calibrated_platt": 0.33,
+      "calibrated_isotonic": 0.3428,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 69,
+      "test_idx": 12193,
+      "raw_score": 0.1783,
+      "calibrated_platt": 0.0169,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 70,
+      "test_idx": 1530,
+      "raw_score": 0.526,
+      "calibrated_platt": 0.0957,
+      "calibrated_isotonic": 0.0987,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 71,
+      "test_idx": 31769,
+      "raw_score": 0.2954,
+      "calibrated_platt": 0.0307,
+      "calibrated_isotonic": 0.0311,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 72,
+      "test_idx": 49012,
+      "raw_score": 0.6203,
+      "calibrated_platt": 0.1479,
+      "calibrated_isotonic": 0.1588,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 73,
+      "test_idx": 26299,
+      "raw_score": 0.4791,
+      "calibrated_platt": 0.0765,
+      "calibrated_isotonic": 0.0651,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 74,
+      "test_idx": 51722,
+      "raw_score": 0.6536,
+      "calibrated_platt": 0.1712,
+      "calibrated_isotonic": 0.1816,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 75,
+      "test_idx": 18280,
+      "raw_score": 0.3944,
+      "calibrated_platt": 0.0505,
+      "calibrated_isotonic": 0.0535,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 76,
+      "test_idx": 53787,
+      "raw_score": 0.7925,
+      "calibrated_platt": 0.2995,
+      "calibrated_isotonic": 0.2777,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 77,
+      "test_idx": 54669,
+      "raw_score": 0.4871,
+      "calibrated_platt": 0.0795,
+      "calibrated_isotonic": 0.0752,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 78,
+      "test_idx": 31481,
+      "raw_score": 0.5312,
+      "calibrated_platt": 0.0981,
+      "calibrated_isotonic": 0.0987,
+      "risk_group": "High Risk",
+      "y_true": 1
+    },
+    {
+      "cohort_pos": 79,
+      "test_idx": 8095,
+      "raw_score": 0.1914,
+      "calibrated_platt": 0.018,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 80,
+      "test_idx": 53791,
+      "raw_score": 0.5472,
+      "calibrated_platt": 0.1058,
+      "calibrated_isotonic": 0.0997,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 81,
+      "test_idx": 4620,
+      "raw_score": 0.4971,
+      "calibrated_platt": 0.0834,
+      "calibrated_isotonic": 0.0752,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 82,
+      "test_idx": 25597,
+      "raw_score": 0.567,
+      "calibrated_platt": 0.116,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 83,
+      "test_idx": 28225,
+      "raw_score": 0.3881,
+      "calibrated_platt": 0.0489,
+      "calibrated_isotonic": 0.047,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 84,
+      "test_idx": 36658,
+      "raw_score": 0.7332,
+      "calibrated_platt": 0.2386,
+      "calibrated_isotonic": 0.229,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 85,
+      "test_idx": 1444,
+      "raw_score": 0.4801,
+      "calibrated_platt": 0.0769,
+      "calibrated_isotonic": 0.0651,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 86,
+      "test_idx": 36010,
+      "raw_score": 0.5542,
+      "calibrated_platt": 0.1093,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 87,
+      "test_idx": 43288,
+      "raw_score": 0.4533,
+      "calibrated_platt": 0.0675,
+      "calibrated_isotonic": 0.0626,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 88,
+      "test_idx": 47426,
+      "raw_score": 0.5422,
+      "calibrated_platt": 0.1033,
+      "calibrated_isotonic": 0.0997,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 89,
+      "test_idx": 19422,
+      "raw_score": 0.2533,
+      "calibrated_platt": 0.0248,
+      "calibrated_isotonic": 0.0269,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 90,
+      "test_idx": 7927,
+      "raw_score": 0.5437,
+      "calibrated_platt": 0.1041,
+      "calibrated_isotonic": 0.0997,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 91,
+      "test_idx": 25844,
+      "raw_score": 0.1369,
+      "calibrated_platt": 0.0136,
+      "calibrated_isotonic": 0.0095,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 92,
+      "test_idx": 14043,
+      "raw_score": 0.6183,
+      "calibrated_platt": 0.1465,
+      "calibrated_isotonic": 0.1588,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 93,
+      "test_idx": 57888,
+      "raw_score": 0.1566,
+      "calibrated_platt": 0.0151,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 94,
+      "test_idx": 8990,
+      "raw_score": 0.5233,
+      "calibrated_platt": 0.0946,
+      "calibrated_isotonic": 0.0987,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 95,
+      "test_idx": 31585,
+      "raw_score": 0.3741,
+      "calibrated_platt": 0.0456,
+      "calibrated_isotonic": 0.0426,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 96,
+      "test_idx": 8012,
+      "raw_score": 0.5651,
+      "calibrated_platt": 0.115,
+      "calibrated_isotonic": 0.1304,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 97,
+      "test_idx": 45970,
+      "raw_score": 0.4741,
+      "calibrated_platt": 0.0747,
+      "calibrated_isotonic": 0.0627,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 98,
+      "test_idx": 5007,
+      "raw_score": 0.7998,
+      "calibrated_platt": 0.3075,
+      "calibrated_isotonic": 0.28,
+      "risk_group": "High Risk",
+      "y_true": 0
+    },
+    {
+      "cohort_pos": 99,
+      "test_idx": 7287,
+      "raw_score": 0.2019,
+      "calibrated_platt": 0.019,
+      "calibrated_isotonic": 0.0183,
+      "risk_group": "Low Risk",
+      "y_true": 0
+    }
+  ]
+}

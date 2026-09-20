@@ -1,4 +1,4 @@
-# 🔮 FAITH-XAI
+# FAITH-XAI
 
 ### Explainable AI for Fair & Trustworthy Loan Risk Assessment
 
@@ -11,30 +11,31 @@
 
 ---
 
-## 📖 Overview
+## Overview
 
 **FAITH-XAI** is an Explainable Artificial Intelligence (XAI) system designed for transparent and trustworthy loan risk assessment. It combines deep learning with state-of-the-art explanation techniques to provide:
 
-- 🎯 **Accurate Predictions** — Neural network model for loan default risk
-- 🔍 **Transparent Explanations** — SHAP-based feature importance analysis
-- 🛡️ **Trust Metrics** — Faithfulness and robustness scores for explanations
-- 💡 **Actionable Insights** — Counterfactual suggestions to improve outcomes
+- **Accurate Predictions** — Neural network model for loan default risk with Platt probability calibration
+- **Transparent Explanations** — SHAP-based feature importance analysis with thread-safe serving
+- **Quality Metrics** — Non-parametric combinatorial faithfulness percentile and scale-free top-3 stability
+- **Actionable Insights** — Bounded counterfactual suggestions to improve loan outcomes
 
 ---
 
-## ✨ Features
+## Features
 
 | Feature | Description |
 |---------|-------------|
-| **Risk Prediction** | Binary classification (Low/High Risk) with probability scores at threshold 0.55 |
+| **Risk Prediction** | Binary classification (Low/High Risk) at validation cost-optimal raw threshold $\tau^* = 0.51$ (Platt calibrated display $\tau_{\text{cal}} = 0.088741$) |
 | **Key Drivers** | Top 5 features influencing each decision with impact direction |
-| **Trust Assessment** | Faithfulness (vs random baseline) and Robustness (scale-free rank correlation) |
-| **Counterfactuals** | Actionable changes to flip high-risk decisions |
-| **Interactive UI** | Modern dark-themed web dashboard |
+| **Faithfulness (v3)** | Non-parametric percentile rank against exhaustive combinatorial oracle ($\binom{15}{3} = 455$ subsets; pass criterion $\ge 0.95$) |
+| **Robustness (v3)** | Scale-free Top-3 stability and Spearman correlation under numeric perturbation ($\sigma=0.10$ headline benchmark) |
+| **Counterfactuals** | Actionable changes to flip high-risk decisions with dependent loan field co-scaling |
+| **Interactive UI** | Modern dark-themed web dashboard with decoupled quality metrics |
 
 ---
 
-## 🖥️ Screenshots
+## Screenshots
 
 ### Input Form
 Clean, organized form for entering loan application details.
@@ -42,20 +43,20 @@ Clean, organized form for entering loan application details.
 ### Results Dashboard
 ```
 ┌─────────────────────────────────────────────────┐
-│  ✓  LOW RISK                                    │
-│      Risk Probability: 9.87%                    │
+│  LOW RISK                                       │
+│  Risk Probability: 9.87% (Calibrated: 1.82%)    │
 ├─────────────────────────────────────────────────┤
-│  📊 Key Drivers          │  🛡️ Trust Assessment │
-│  ─────────────────────   │  ───────────────────  │
-│  Education      ↓ 0.0172 │      ┌─────┐         │
-│  Gender         ↑ 0.0144 │      │0.97 │         │
-│  Goods Price    ↑ 0.0118 │      └─────┘         │
-│  Income Type    ↑ 0.0090 │    HIGH TRUST        │
+│  Key Drivers             │  Explanation Quality │
+│  ─────────────────────   │  ─────────────────── │
+│  Education      ↓ 0.0172 │  Faithfulness (k=3): │
+│  Gender         ↑ 0.0144 │    96th Percentile   │
+│  Goods Price    ↑ 0.0118 │  Top-3 Stability:    │
+│  Income Type    ↑ 0.0090 │    97% at σ = 0.10   │
 │  Owns Car       ↑ 0.0078 │                      │
 ├─────────────────────────────────────────────────┤
-│  💡 Actionability        │  📝 Explanation      │
-│  ✓ No actions needed     │  The model analyzed  │
-│    (Already Low Risk)    │  all input features  │
+│  Actionability           │  Explanation         │
+│  No actions needed       │  The model analyzed  │
+│  (Already Low Risk)      │  all input features  │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -115,23 +116,23 @@ Open **http://localhost:5000** in your browser.
 
 ---
 
-## 🏗️ Architecture & Data Flow
+## Architecture & Data Flow
 
 ```mermaid
 graph TD
     A["application_train.csv<br/>(307,511 rows × 122 cols)"] -->|data_loader.py| B["Cleaned 15 Features<br/>(DAYS engineered to YEARS)"]
-    B -->|"train_test_split(80/20, stratify)"| C["Train Raw & Test Raw"]
+    B -->|"train_test_split(64% train / 16% val / 20% test)"| C["Train Raw, Val Raw, Test Raw"]
     C -->|"fit_preprocessors(Train Raw)"| D["Fitted Imputers, Encoders, Scaler"]
-    D -->|"transform_data(Test Raw)"| E["X_train / X_test (float32)"]
-    E -->|"train_model(class_weight, EarlyStopping)"| F["models/black_box_loan_model.keras<br/>AUC-ROC: 0.7426"]
+    D -->|"transform_data(Val & Test Raw)"| E["X_train / X_val / X_test (float32)"]
+    E -->|"train_model(class_weight, EarlyStopping)"| F["models/black_box_loan_model.keras<br/>AUC-ROC: 0.7373"]
     
     subgraph "Inference & Explanation Service (app.py)"
         G["User Input JSON"] -->|"POST /predict & POST /explain"| H["preprocess_input()"]
-        H -->|"model.predict(verbose=0)"| I["Risk Probability (Threshold = 0.55)"]
-        I --> J["SHAP KernelExplainer (nsamples=200)"]
-        J --> K["Deletion Curve AUC vs Random (Faithfulness v2)"]
-        J --> L["Rank-Correlation Stability (Robustness v2)"]
-        K & L --> M["Trust Score & Classification"]
+        H -->|"model.predict(verbose=0)"| I["Risk Score (Threshold = 0.51)<br/>Platt Calibrated Display (0.0887)"]
+        I --> J["SHAP KernelExplainer (Thread-Safe)"]
+        J --> K["Exhaustive Combinatorial Oracle (k=3, 5)<br/>(Faithfulness v3 Percentile Rank)"]
+        J --> L["Numeric Perturbation Stability (σ=0.10)<br/>(Robustness v3 Top-3 Overlap & Spearman)"]
+        K & L --> M["Decoupled Explanation Quality Metrics<br/>(No Composite Score)"]
         I -->|"High Risk Decision"| N["Bounded Counterfactuals<br/>(Dependent fields co-scaled)"]
     end
 ```
@@ -188,37 +189,86 @@ FAITH-XAI/
 
 ---
 
-## 📈 Model Performance & Threshold Optimization
+## Model Performance & Threshold Optimization
 
-Evaluated on 61,503 held-out test applicants from `application_train.csv`:
+Evaluated on 61,503 held-out test applicants from `application_train.csv` (4,965 defaults):
 
-| Metric | Cost-Optimal ($\tau = 0.55$) | Standard ($\tau = 0.50$) | Legacy ($\tau = 0.15$) |
+| Metric | Cost-Optimal ($\tau^* = 0.51$) | Standard ($\tau = 0.50$) | Legacy ($\tau = 0.15$) |
 |---|---|---|---|
-| **Precision** | **0.1734** | 0.1545 | 0.0845 |
-| **Recall (Default Detection)** | **62.09%** (3,083 / 4,965) | 69.55% (3,453 / 4,965) | 98.89% (4,910 / 4,965) |
-| **F1 Score** | **0.2711** | 0.2529 | 0.1557 |
-| **False Positives (False Alarms)** | **14,697** | 18,894 | 53,183 |
-| **False Negatives (Missed Defaults)** | 1,882 | 1,512 | 55 |
-| **Total Expected Cost ($10 \cdot \text{FN} + 1 \cdot \text{FP}$)** | **33,517** (Minimum) | 34,014 | 53,733 |
-| **Global AUC-ROC / PR-AUC** | **0.7426 / 0.2284** | 0.7426 / 0.2284 | 0.7426 / 0.2284 |
+| **Precision** | **16.35%** (0.1635) | 15.81% (0.1581) | 8.32% (0.0832) |
+| **Recall (Default Detection)** | **63.34%** (3,145 / 4,965) | 66.34% (3,294 / 4,965) | 99.44% (4,937 / 4,965) |
+| **F1 Score** | **0.2599** | 0.2553 | 0.1536 |
+| **False Positives (False Alarms)** | **16,095** | 17,536 | 54,398 |
+| **False Negatives (Missed Defaults)** | 1,820 | 1,671 | **28** |
+| **Test Expected Cost ($10 \cdot \text{FN} + 1 \cdot \text{FP}$)** | **34,295** | 34,246 | 54,678 |
+| **Validation Cost ($N=49,202$)** | **27,231** (Minimum) | 27,249 | 43,842 |
+| **Global AUC-ROC / PR-AUC** | **0.7373 / 0.2192** | 0.7373 / 0.2192 | 0.7373 / 0.2192 |
 
 > [!NOTE]
-> **Threshold Selection ($\tau = 0.55$):** Selected via a 3-way split validation-set cost sweep (64% train / 16% val / 20% test). While $\tau = 0.15$ achieves near-perfect recall, it flags over 86% of all legitimate applicants as defaulters (53,183 false alarms). The cost-optimal threshold $\tau = 0.55$ cuts false alarms by **72.4%** while drastically reducing total expected financial loss.
+> **Threshold Selection ($\tau^* = 0.51$):** Selected via a 3-way split validation-set cost sweep (64% train / 16% val / 20% test). While $\tau = 0.15$ achieves near-perfect recall, it flags over 88% of all legitimate applicants as defaulters (54,398 false alarms). The cost-optimal threshold $\tau = 0.51$ cuts false alarms by **70.4%** while minimizing expected financial loss.
+>
+> **Probability Calibration:** The raw score threshold ($\tau^* = 0.51$) drives all lending decisions and SHAP attributions. For transparent display to loan officers, Platt scaling maps raw scores into calibrated default probabilities with threshold $\tau_{\text{cal}} = 0.088741$, guaranteeing 100% decision agreement between raw and calibrated representations.
 
 ---
 
-## 🧠 Explainability & Trust Metrics (v2 Framework)
+## Explainability & Quality Metrics (v3 Framework)
 
-| Metric | Formulation | Purpose |
+The system replaces legacy composite scores with decoupled, rigorous explanation quality metrics:
+
+| Metric | Formulation | Purpose & Standards |
 |---|---|---|
-| **Faithfulness (v2)** | $\frac{\text{AUC}_{\text{random}} - \text{AUC}_{\text{shap}}}{\text{AUC}_{\text{random}}}$ | Measures explanation fidelity relative to an uninformative random ablation baseline |
-| **Robustness (v2)** | $\frac{\min(\text{Spearman Rank Corr})}{\text{Noise Ceiling}}$ | Scale-free rank stability under numerical perturbation ($\sigma=0.01$), normalized by explainer sampling noise |
-| **Trust Score (v2)** | $0.5 \cdot \text{Faithfulness} + 0.5 \cdot \text{Robustness}$ | Unified trust index: **HIGH** ($\ge 0.80$), **MEDIUM** ($\ge 0.60$), **LOW** ($< 0.60$) |
-| **Counterfactuals** | Income $\uparrow$ (+50% cap) & Credit $\downarrow$ (-50% cap) | Actionable advice flipping High Risk to Low Risk while co-scaling dependent loan terms |
+| **Faithfulness (v3)** | $\text{Percentile Rank}_{C(15, 3)}(\Delta_{\text{SHAP}})$ | Signed prediction drop ranked against all $\binom{15}{3} = 455$ exhaustive combinatorial subsets. **Primary Pass Criterion: $\ge 0.95$**. |
+| **Combinatorial Oracle Ratio** | $\frac{\Delta_{\text{SHAP}}}{\max_{S} \Delta_S}$ (unclipped) | Relative fidelity compared to the exhaustive combinatorial upper bound. |
+| **Robustness (v3)** | $0.5 \cdot \overline{\text{Overlap}}_3 + 0.5 \cdot \max(0, \bar{r}_s)$ | Top-3 feature identity conservation + Spearman rank correlation under numerical-only noise ($\sigma=0.10$ headline benchmark). |
+| **Counterfactuals** | Income $\uparrow$ (+50% cap) & Credit $\downarrow$ (-50% cap) | Actionable changes flipping High Risk to Low Risk while co-scaling dependent loan terms. |
+
+### Empirical Robustness Sweep vs. Chance Baselines
+Evaluated across 30 test cohort applicants ($n_{\text{samples}}=1000$, 10 runs per $\sigma$):
+- **Perturbed Features (8 Numerical):** `AMT_INCOME_TOTAL`, `AMT_CREDIT`, `AMT_ANNUITY`, `AMT_GOODS_PRICE`, `YEARS_BIRTH`, `YEARS_EMPLOYED`, `EXT_SOURCE_2`, `EXT_SOURCE_3`.
+- **Unperturbed Features (7 Categorical):** Zero noise added.
+
+| Perturbation Scale ($\sigma$) | Mean Top-3 Overlap | Median Overlap | Mean Spearman ($r_s$) | Median Spearman | Robustness v3 Score |
+|---|---|---|---|---|---|
+| **$\sigma = 0.00$ (Deterministic Control)** | **1.0000** | 1.0000 | **1.0000** | 1.0000 | **1.0000** |
+| **$\sigma = 0.01$ (Standard Noise)** | **0.9967** | 1.0000 | **0.9151** | 0.9436 | **0.9559** |
+| **$\sigma = 0.05$** | **0.9600** | 0.9667 | **0.7086** | 0.7303 | **0.8343** |
+| **$\sigma = 0.10$ (HEADLINE BENCHMARK)** | **0.9289** | **0.9667** | **0.5645** | **0.5827** | **0.7467** |
+| **$\sigma = 0.20$ (Stress Scale)** | **0.8722** | 0.8667 | **0.4253** | 0.4357 | **0.6488** |
+| **Chance Baseline (Random Ranking)** | **0.2000** | 0.2000 | **0.0000** | 0.0000 | **0.1000** |
+
+*Note on $\sigma=0.01$ Spearman:* Mean Spearman is 0.915107 (rounds to 0.9151, identical to old cohort mean to 4 decimals by coincidence), with median 0.9436. Raw per-applicant arrays are dumped to `reports/robustness_raw_arrays.json`.
+
+### Faithfulness Pass Rates on 100 Test Applicants
+- **Primary Criterion ($k=3$ Percentile $\ge 0.95$):** **38.0%** pass rate.
+- **Secondary Criteria:** $k=5 \ge 0.95$ (24.0%), Joint Mean $\ge 0.95$ (28.0%), Both $k=3, 5 \ge 0.95$ (19.0%).
+- **Negative Controls:** Shuffled SHAP = **1.0%** ($\alpha=0.05$ type-I error rate), Reversed SHAP = **0.0%** pass rate.
+- **Statistical Significance:** Paired Wilcoxon real vs. random $p = 3.96 \times 10^{-14}$.
+
+### Measured Service Latencies
+- **Fast Prediction (`POST /predict`):** Mean = **89.6 ms** (Median = 87.3 ms, Min = 76.4 ms, Max = 131.2 ms).
+- **Full Explanation (`POST /explain`):** Mean = **2,489.4 ms** (~2.49 s, Median = 2,481.7 ms, thread-safe with explainer mutex).
+- **Benchmarking Host Environment:** Measured locally on a Windows 11 host equipped with a 12th Gen Intel Core i5-12500H CPU (12 cores, 16 threads) and 8 GB RAM.
+
+### Serving vs. Offline Evaluation Configuration
+To achieve practical interactive response times (~2.5 s) without blocking worker threads, the served API uses a latency-optimized parameter profile:
+- **Served `/explain` Profile:** Base SHAP uses `nsamples = 200`; online robustness uses `sigma = 0.10`, `runs = 3`, `nsamples = 100`, seeded under mutex lock.
+- **Offline Evaluation Profile:** Full audit cohorts used `nsamples = 1000` for base SHAP vectors and `runs = 10, nsamples = 1000` across all $\sigma \in \{0.0, 0.01, 0.05, 0.10, 0.20\}$ sweeps.
 
 ---
 
-## 🛠️ Tech Stack
+## ⚠️ Known Limitations
+
+1. **Off-Distribution Deletion:** Ablation in deletion curves and the combinatorial oracle substitutes reference background means, which can generate synthetic feature combinations lying off the empirical data manifold.
+2. **Single Dataset:** Validated exclusively on the Kaggle Home Credit Default Risk dataset; cross-portfolio generalization to other institutional lending regimes is unverified.
+3. **Audit Sample Sizes:** Offline statistical verification was performed on finite test cohorts (100 applicants for combinatorial faithfulness; 30 applicants for multi-$\sigma$ robustness sweeps).
+4. **No Formal Fairness Audit:** Neither demographic parity, equalized odds, nor disparate impact across protected demographic groups have been formally audited.
+5. **Sensitive Attributes as Model Inputs:** `CODE_GENDER` is directly included as an active model feature, posing algorithmic bias considerations in regulated lending environments.
+6. **Absence of Explanation Ground Truth:** Faithfulness and robustness measure model fidelity and ranking stability against negative controls; they do not represent ground-truth causal mechanisms of human borrower creditworthiness.
+7. **Serialized Serving Lock:** Because `KernelExplainer` sampling relies on shared state, `/explain` requests are serialized by a process-level `threading.Lock()`, resulting in single-request queuing throughput (~2.5 s per explanation on an Intel i5-12500H machine).
+
+---
+
+## Tech Stack
 
 - **Backend**: Python, Flask, TensorFlow/Keras
 - **XAI**: SHAP, Custom metrics (Deletion/Insertion curves)

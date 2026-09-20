@@ -19,15 +19,20 @@ from src.preprocessing import (
     FEATURE_NAMES, NUMERICAL_COLS, CATEGORICAL_COLS, preprocess_input
 )
 from src.data_loader import load_data
+import threading
 from src.xai_engine import (
     deletion_curve, insertion_curve, compute_sensitivity,
     compute_trust_score, generate_counterfactuals,
-    compute_robustness_v2
+    compute_robustness_v2, compute_faithfulness_v3, compute_robustness_v3
 )
 from src.report import generate_text_explanation, generate_audit_report
-from src.config import DECISION_THRESHOLD, METRIC_VERSION, logger
+from src.config import (
+    DECISION_THRESHOLD, SCORE_THRESHOLD, CALIBRATED_THRESHOLD,
+    SHAP_CONFIG, METRIC_VERSION, logger
+)
 
 app = Flask(__name__)
+explainer_lock = threading.Lock()
 
 # Global variables for model and preprocessors
 model = None
@@ -60,14 +65,19 @@ def initialize():
     X_raw, y = get_target_and_features(df)
     
     from sklearn.model_selection import train_test_split
-    X_train_raw, _, _, _ = train_test_split(X_raw, y, test_size=0.2, random_state=42, stratify=y)
+    X_train_full, _, y_train_full, _ = train_test_split(
+        X_raw, y, test_size=0.2, random_state=42, stratify=y
+    )
+    X_train_raw, _, _, _ = train_test_split(
+        X_train_full, y_train_full, test_size=0.2, random_state=123, stratify=y_train_full
+    )
     
     # Transform using saved preprocessors (NO refit to avoid leakage/mismatch)
     X_train = transform_data(X_train_raw, imputer_num, imputer_cat, label_encoders, scaler)
     
-    X_train_np = X_train.values
-    background = shap.sample(X_train_np, 100)
-    background_mean = np.mean(X_train_np, axis=0)
+    X_train_np = X_train.values.astype(np.float32)
+    background = shap.sample(X_train_np, SHAP_CONFIG.get("background_samples", 100), random_state=42)
+    background_mean = np.mean(X_train_np, axis=0).astype(np.float32)
     
     def model_predict(x):
         return model.predict(x, verbose=0).reshape(-1)
@@ -133,39 +143,31 @@ def parse_and_validate_input(data):
     }
 
 def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_THRESHOLD):
-    """Runs SHAP, deletion AUC, sensitivity, and counterfactuals."""
+    """Runs SHAP, k=3 faithfulness percentile, and top-3 stability at sigma=0.10 under thread lock."""
     import pandas as pd
-    shap_vals = explainer.shap_values(x, nsamples=200)[0]
-    if len(shap_vals.shape) > 1:
-        shap_vals = shap_vals[0]
+    
+    # Thread-safe seeded explanation and perturbation evaluation
+    with explainer_lock:
+        np.random.seed(SHAP_CONFIG.get("random_seed", 42))
+        shap_vals = explainer.shap_values(x, nsamples=SHAP_CONFIG.get("nsamples", 200))[0]
+        if len(shap_vals.shape) > 1:
+            shap_vals = shap_vals[0]
+        
+        # Headline perturbation stability at sigma=0.10
+        rob_res = compute_robustness_v3(
+            model, explainer, x, sigma=0.10, runs=3, nsamples=100, random_seed=42
+        )
     
     explanation_df = pd.DataFrame({"feature": FEATURE_NAMES, "shap_value": shap_vals})
     explanation_df["abs"] = explanation_df["shap_value"].abs()
     explanation_df = explanation_df.sort_values("abs", ascending=False)
     
-    # AUC metrics (SHAP-ordered deletion)
-    ranked = explanation_df["feature"].tolist()
-    del_scores = deletion_curve(model, x.copy(), ranked, background_mean)
-    del_scores = [prob] + del_scores
-    auc_del = np.trapz(del_scores, np.linspace(0, 1, len(del_scores)))
-    
-    # Random baseline deletion (for v2 faithfulness)
-    random_features = FEATURE_NAMES.copy()
-    np.random.shuffle(random_features)
-    del_rand = deletion_curve(model, x.copy(), random_features, background_mean)
-    del_rand = [prob] + del_rand
-    auc_del_random = np.trapz(del_rand, np.linspace(0, 1, len(del_rand)))
-    
-    # Robustness & Trust (v1/v2 branching)
-    if METRIC_VERSION == "v2":
-        rob_result = compute_robustness_v2(model, explainer, x, nsamples=200)
-        trust = compute_trust_score(
-            auc_del, auc_random=auc_del_random,
-            robustness_v2=rob_result["robustness"]
-        )
-    else:
-        sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
-        trust = compute_trust_score(auc_del, sensitivity=sensitivity)
+    # Primary Faithfulness: k=3 percentile rank among all 455 subsets on signed drop
+    faith_v3 = compute_faithfulness_v3(
+        model, x, shap_vals, background_mean, k_list=[3], threshold=threshold
+    )
+    faithfulness_pct = float(faith_v3["k_3"]["percentile_rank"])
+    top3_stability = float(rob_res["mean_overlap"])
     
     # Counterfactuals
     counterfactuals = None
@@ -185,10 +187,10 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
         
     return {
         "top_features": top_features,
-        "trust_score": round(trust["trust_score"], 2),
-        "trust_label": trust["trust_label"],
-        "faithfulness": round(trust["faithfulness_score"], 2),
-        "robustness": round(trust["robustness_score"], 2),
+        "faithfulness_percentile": round(faithfulness_pct, 4),
+        "top3_stability_sigma_010": round(top3_stability, 4),
+        "faithfulness": round(faithfulness_pct, 4),
+        "robustness": round(top3_stability, 4),
         "counterfactuals": counterfactuals if counterfactuals else [],
         "text_explanation": generate_text_explanation(explanation_df)
     }

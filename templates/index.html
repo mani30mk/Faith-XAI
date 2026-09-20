@@ -23,17 +23,47 @@
         <!-- Header -->
         <header class="header">
             <div class="logo">
-                <span class="logo-icon">🔮</span>
+                <div class="logo-mark">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </div>
                 <h1>FAITH-XAI</h1>
+                <span class="logo-badge">ENTERPRISE</span>
             </div>
-            <p class="tagline">Explainable AI for Loan Risk Assessment</p>
+            <p class="tagline">Explainable AI & Audit System for Regulated Loan Underwriting</p>
         </header>
 
         <!-- Main Content -->
         <main class="main-content">
             <!-- Input Form Section -->
             <section id="input-section" class="card input-card input-section">
-                <h2>📋 Loan Application Details</h2>
+                <!-- Stepper Progress Header (Enterprise Style) -->
+                <div class="stepper-nav">
+                    <div class="step-tab completed">
+                        <span class="step-icon">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <span class="step-label">Personal Details</span>
+                    </div>
+                    <div class="step-tab active">
+                        <span class="step-icon">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                        <span class="step-label">Employment & Assets</span>
+                    </div>
+                    <div class="step-tab">
+                        <span class="step-icon-circle"></span>
+                        <span class="step-label">Loan Terms & Scores</span>
+                    </div>
+                    <div class="step-tab">
+                        <span class="step-icon-circle"></span>
+                        <span class="step-label">XAI Trust & Risk Audit</span>
+                    </div>
+                </div>
+
+                <h2 class="form-title">Profile & Loan Application Information</h2>
 
                 <form id="prediction-form">
                     <div class="form-grid">
@@ -42,7 +72,7 @@
                             <h3>Personal Information</h3>
 
                             <div class="form-group">
-                                <label for="gender">Gender</label>
+                                <label for="gender">Gender <span class="req">*</span></label>
                                 <select id="gender" name="gender">
                                     <option value="M">Male</option>
                                     <option value="F">Female</option>
@@ -50,12 +80,12 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="age">Age (years)</label>
+                                <label for="age">Age (years) <span class="req">*</span></label>
                                 <input type="number" id="age" name="age" value="35" min="18" max="80">
                             </div>
 
                             <div class="form-group">
-                                <label for="family_status">Family Status</label>
+                                <label for="family_status">Family Status <span class="req">*</span></label>
                                 <select id="family_status" name="family_status">
                                     <option value="Married">Married</option>
                                     <option value="Single / not married">Single</option>
@@ -66,7 +96,7 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="education">Education</label>
+                                <label for="education">Education <span class="req">*</span></label>
                                 <select id="education" name="education">
                                     <option value="Higher education">Higher Education</option>
                                     <option value="Secondary / secondary special">Secondary</option>
@@ -81,7 +111,7 @@
                             <h3>Assets & Employment</h3>
 
                             <div class="form-group">
-                                <label for="own_car">Owns Car</label>
+                                <label for="own_car">Owns Car <span class="req">*</span></label>
                                 <select id="own_car" name="own_car">
                                     <option value="N">No</option>
                                     <option value="Y">Yes</option>
@@ -89,7 +119,7 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="own_realty">Owns Property</label>
+                                <label for="own_realty">Owns Property <span class="req">*</span></label>
                                 <select id="own_realty" name="own_realty">
                                     <option value="Y">Yes</option>
                                     <option value="N">No</option>
@@ -97,7 +127,7 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="income_type">Income Type</label>
+                                <label for="income_type">Income Type <span class="req">*</span></label>
                                 <select id="income_type" name="income_type">
                                     <option value="Working">Working</option>
                                     <option value="State servant">State Servant</option>
@@ -108,7 +138,7 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="years_employed">Years Employed</label>
+                                <label for="years_employed">Years Employed <span class="req">*</span></label>
                                 <input type="number" id="years_employed" name="years_employed" value="5" min="0"
                                     max="50" step="0.5">
                             </div>
@@ -119,22 +149,22 @@
                             <h3>Financial Details</h3>
 
                             <div class="form-group">
-                                <label for="income">Annual Income ($)</label>
+                                <label for="income">Annual Income ($) <span class="req">*</span></label>
                                 <input type="number" id="income" name="income" value="100000" min="0" step="1000">
                             </div>
 
                             <div class="form-group">
-                                <label for="credit">Loan Amount ($)</label>
+                                <label for="credit">Loan Amount ($) <span class="req">*</span></label>
                                 <input type="number" id="credit" name="credit" value="500000" min="0" step="10000">
                             </div>
 
                             <div class="form-group">
-                                <label for="annuity">Annual Payment ($)</label>
+                                <label for="annuity">Annual Payment ($) <span class="req">*</span></label>
                                 <input type="number" id="annuity" name="annuity" value="25000" min="0" step="1000">
                             </div>
 
                             <div class="form-group">
-                                <label for="goods_price">Goods Price ($)</label>
+                                <label for="goods_price">Goods Price ($) <span class="req">*</span></label>
                                 <input type="number" id="goods_price" name="goods_price" value="450000" min="0"
                                     step="10000">
                             </div>
@@ -142,10 +172,10 @@
 
                         <!-- External Scores -->
                         <div class="form-section">
-                            <h3>Credit Scores</h3>
+                            <h3>Credit Scores & Contract</h3>
 
                             <div class="form-group">
-                                <label for="contract_type">Contract Type</label>
+                                <label for="contract_type">Contract Type <span class="req">*</span></label>
                                 <select id="contract_type" name="contract_type">
                                     <option value="Cash loans">Cash Loan</option>
                                     <option value="Revolving loans">Revolving Loan</option>
@@ -153,36 +183,42 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="ext_source_2">External Score 2 (0-1)</label>
+                                <label for="ext_source_2">External Score 2 (0-1) <span class="req">*</span></label>
                                 <input type="number" id="ext_source_2" name="ext_source_2" value="0.5" min="0" max="1"
                                     step="0.01">
                             </div>
 
                             <div class="form-group">
-                                <label for="ext_source_3">External Score 3 (0-1)</label>
+                                <label for="ext_source_3">External Score 3 (0-1) <span class="req">*</span></label>
                                 <input type="number" id="ext_source_3" name="ext_source_3" value="0.5" min="0" max="1"
                                     step="0.01">
                             </div>
                         </div>
                     </div>
 
+                    <p class="form-disclaimer">In order to process your loan risk evaluation and calculate trustworthy explanations, please provide the required information above. All fields marked with an asterisk (<span class="req">*</span>) are mandatory.</p>
+
                     <button type="submit" class="submit-btn">
-                        <span>🔍 Analyze Risk</span>
+                        <span>Assess Loan Risk & Audit Explanations</span>
+                        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
                     </button>
                 </form>
             </section>
 
             <!-- Results Section (Hidden by default) -->
             <section id="results-section" class="results-section hidden">
-                <button id="back-btn" class="back-btn">← Back to Form</button>
+                <button id="back-btn" class="back-btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    <span>Back to Application</span>
+                </button>
 
                 <!-- Decision Card -->
                 <div id="decision-card" class="card decision-card">
                     <div class="decision-content">
-                        <div id="decision-icon" class="decision-icon">🟢</div>
+                        <div id="decision-icon" class="decision-icon"></div>
                         <div class="decision-text">
-                            <h2 id="decision-label">Low Risk</h2>
-                            <p id="decision-prob">Risk Probability: 5.00%</p>
+                            <h2 id="decision-label">Underwriting Assessment</h2>
+                            <p id="decision-prob">Risk Probability: --</p>
                         </div>
                     </div>
                 </div>
@@ -190,34 +226,44 @@
                 <div class="results-grid">
                     <!-- Key Drivers -->
                     <div class="card drivers-card">
-                        <h3>📊 Key Drivers</h3>
+                        <h3 class="card-heading">
+                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                            Key Feature Drivers
+                        </h3>
                         <div id="drivers-list" class="drivers-list"></div>
                     </div>
 
-                    <!-- Trust Score -->
+                    <!-- Explanation Quality Metrics (No composite score) -->
                     <div class="card trust-card">
-                        <h3>🛡️ Trust Assessment</h3>
-                        <div class="trust-content">
-                            <div class="trust-score">
-                                <div id="trust-circle" class="trust-circle">
-                                    <span id="trust-value">0.85</span>
+                        <h3 class="card-heading">
+                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                            Explanation Quality Metrics
+                        </h3>
+                        <div class="quality-metrics-content">
+                            <div class="quality-item">
+                                <div class="quality-header">
+                                    <span class="quality-title">Faithfulness (k=3 Percentile Rank)</span>
+                                    <span id="faith-badge" class="quality-badge">Top 15%</span>
                                 </div>
-                                <p id="trust-label">HIGH TRUST</p>
+                                <div class="progress-bar">
+                                    <div id="faith-bar" class="progress" style="width: 85%"></div>
+                                </div>
+                                <div class="quality-footer">
+                                    <span class="quality-subtext">Ranked among all 455 exhaustive combinatorial subsets</span>
+                                    <span id="faith-value" class="quality-score">0.8500</span>
+                                </div>
                             </div>
-                            <div class="trust-details">
-                                <div class="trust-item">
-                                    <span>Faithfulness</span>
-                                    <div class="progress-bar">
-                                        <div id="faith-bar" class="progress" style="width: 85%"></div>
-                                    </div>
-                                    <span id="faith-value">0.85</span>
+                            <div class="quality-item" style="margin-top: 18px;">
+                                <div class="quality-header">
+                                    <span class="quality-title">Top-3 Stability (&sigma;=0.10)</span>
+                                    <span id="robust-badge" class="quality-badge">93% Match</span>
                                 </div>
-                                <div class="trust-item">
-                                    <span>Robustness</span>
-                                    <div class="progress-bar">
-                                        <div id="robust-bar" class="progress" style="width: 90%"></div>
-                                    </div>
-                                    <span id="robust-value">0.90</span>
+                                <div class="progress-bar">
+                                    <div id="robust-bar" class="progress" style="width: 93%"></div>
+                                </div>
+                                <div class="quality-footer">
+                                    <span class="quality-subtext">Top-3 feature conservation under headline perturbation</span>
+                                    <span id="robust-value" class="quality-score">0.9333</span>
                                 </div>
                             </div>
                         </div>
@@ -225,23 +271,32 @@
 
                     <!-- Actionability -->
                     <div class="card action-card">
-                        <h3>💡 Actionability</h3>
+                        <h3 class="card-heading">
+                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                            Actionable Counterfactuals
+                        </h3>
                         <div id="action-content" class="action-content">
-                            <p>No actions needed (Already Low Risk)</p>
+                            <p>No corrective actions required (Application meets Low Risk criteria)</p>
                         </div>
                     </div>
 
                     <!-- Explanation -->
                     <div class="card explain-card">
-                        <h3>📝 Explanation</h3>
+                        <h3 class="card-heading">
+                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                            Model Explanation
+                        </h3>
                         <p id="explanation-text">The model determined this applicant is low risk based on...</p>
                     </div>
                 </div>
 
                 <!-- User Feedback Section -->
                 <div class="card feedback-card">
-                    <h3>⭐ Rate This Explanation</h3>
-                    <p class="feedback-subtitle">Help us improve by rating the quality of this explanation</p>
+                    <h3 class="card-heading">
+                        <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        Explanation Quality Audit
+                    </h3>
+                    <p class="feedback-subtitle">Quantify and audit human interpretability across three governance criteria</p>
 
                     <div class="feedback-grid">
                         <div class="rating-group">
@@ -290,13 +345,16 @@
                     </div>
 
                     <button id="submit-feedback" class="feedback-btn">Submit Feedback</button>
-                    <p id="feedback-message" class="feedback-message hidden">✓ Thank you for your feedback!</p>
+                    <p id="feedback-message" class="feedback-message hidden">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Feedback successfully recorded.</span>
+                    </p>
                 </div>
             </section>
         </main>
 
         <footer class="footer">
-            <p>FAITH-XAI • Explainable AI for Fair Lending Decisions</p>
+            <p>FAITH-XAI • Explainable AI Platform for Fair & Robust Lending Decisions</p>
         </footer>
     </div>
 

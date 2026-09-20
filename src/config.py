@@ -5,11 +5,15 @@ Centralized configuration, hyperparameters, and logging for FAITH-XAI.
 import os
 import logging
 
-# Decision Threshold (unified across training evaluation, inference, counterfactuals, and UI)
-DECISION_THRESHOLD = 0.55
+# Decision Threshold on Raw Model Score (cost-optimal on validation set)
+SCORE_THRESHOLD = 0.51
+DECISION_THRESHOLD = SCORE_THRESHOLD
+
+# Calibrated Probability Display Threshold (Platt(0.51) ~1/11 for 10:1 cost ratio)
+CALIBRATED_THRESHOLD = 0.088741  # Exactly calibrated(0.51); ensures raw and calibrated decisions agree everywhere
 
 # Trust Metric Configuration
-METRIC_VERSION = os.getenv("METRIC_VERSION", "v2")  # "v1" (baseline study guide) or "v2" (relative & bounded)
+METRIC_VERSION = os.getenv("METRIC_VERSION", "v2")  # "v1", "v2", or "v3"
 TRUST_WEIGHTS = {
     "faithfulness": 0.5,
     "robustness": 0.5
