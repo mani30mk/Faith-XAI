@@ -39,12 +39,22 @@ def train_model(model, X_train, y_train, X_test=None, y_test=None, epochs=20, ba
         if pos_count > 0:
             class_weight = {0: 1.0, 1: neg_count / pos_count}
 
+    callbacks = [
+        keras.callbacks.EarlyStopping(
+            monitor="val_loss",
+            patience=3,
+            restore_best_weights=True,
+            verbose=1
+        )
+    ]
+
     history = model.fit(
         X_train, y_train,
         validation_split=0.1,
         epochs=epochs,
         batch_size=batch_size,
         class_weight=class_weight,
+        callbacks=callbacks,
         verbose=1
     )
     

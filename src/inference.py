@@ -1,4 +1,3 @@
-
 import numpy as np
 import pandas as pd
 from .preprocessing import preprocess_input, FEATURE_NAMES
@@ -7,6 +6,7 @@ from .xai_engine import (
     compute_trust_score, generate_counterfactuals
 )
 from .report import generate_text_explanation, generate_audit_report
+from .config import DECISION_THRESHOLD, logger
 
 def infer_loan_decision(
     user_input, 
@@ -17,7 +17,7 @@ def infer_loan_decision(
     imputer_num,
     imputer_cat,
     background_mean,
-    threshold=0.15
+    threshold=DECISION_THRESHOLD
 ):
     
     # 1. Preprocess
@@ -65,17 +65,17 @@ def infer_loan_decision(
     # Sensitivity
     sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
     
-    print(f"AUC-Del: {auc_del:.4f} (Rand: {auc_del_random:.4f}) | AUC-Ins: {auc_ins:.4f}")
+    logger.debug(f"AUC-Del: {auc_del:.4f} (Rand: {auc_del_random:.4f}) | AUC-Ins: {auc_ins:.4f}")
     
     # Counterfactuals (only if High Risk)
     counterfactuals = None
     if decision == "High Risk":
-        print("Generating Counterfactuals...")
+        logger.debug("Generating Counterfactuals...")
         counterfactuals = generate_counterfactuals(
             user_input, model, scaler, label_encoders,
             imputer_num, imputer_cat, threshold=threshold
         )
-        print("Counterfactuals Found:", counterfactuals)
+        logger.debug(f"Counterfactuals Found: {counterfactuals}")
 
     trust = compute_trust_score(auc_del, sensitivity)
 
@@ -85,8 +85,10 @@ def infer_loan_decision(
         auc_del, sensitivity, 
         trust,
         counterfactuals=counterfactuals,
-        auc_insertion=round(auc_ins, 4)
+        auc_insertion=round(auc_ins, 4),
+        auc_del_random=round(auc_del_random, 4)
     )
     
     return report
+
 

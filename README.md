@@ -98,10 +98,16 @@ The dataset is downloaded automatically via `kagglehub`, which requires Kaggle c
 ### Run the Application
 
 ```bash
-# Train model + run inference examples (first run downloads ~166MB dataset)
+# Train model + run inference examples (uses local application_train.csv)
 python main.py
 
-# Start web server
+# Evaluate model performance on test set
+python src/evaluate.py
+
+# Run the complete automated test suite
+pytest tests/ -v
+
+# Start the Flask web server
 python app.py
 ```
 
@@ -109,57 +115,100 @@ Open **http://localhost:5000** in your browser.
 
 ---
 
+## 🏗️ Architecture & Data Flow
+
+```mermaid
+graph TD
+    A["application_train.csv<br/>(307,511 rows × 122 cols)"] -->|data_loader.py| B["Cleaned 15 Features<br/>(DAYS engineered to YEARS)"]
+    B -->|"train_test_split(80/20, stratify)"| C["Train Raw & Test Raw"]
+    C -->|"fit_preprocessors(Train Raw)"| D["Fitted Imputers, Encoders, Scaler"]
+    D -->|"transform_data(Test Raw)"| E["X_train / X_test (float32)"]
+    E -->|"train_model(class_weight, EarlyStopping)"| F["models/black_box_loan_model.keras<br/>AUC-ROC: 0.7426"]
+    
+    subgraph "Inference & Explanation Service (app.py)"
+        G["User Input JSON"] -->|"POST /predict & POST /explain"| H["preprocess_input()"]
+        H -->|"model.predict(verbose=0)"| I["Risk Probability (Threshold = 0.15)"]
+        I --> J["SHAP KernelExplainer (nsamples=200)"]
+        J --> K["Deletion Curve AUC (Faithfulness)"]
+        J --> L["Numeric Perturbation (Robustness)"]
+        K & L --> M["Trust Score & Classification"]
+        I -->|"High Risk Decision"| N["Bounded Counterfactuals<br/>(Dependent fields co-scaled)"]
+    end
+```
+
+---
+
 ## 📁 Project Structure
 
 ```
 FAITH-XAI/
-├── app.py                  # Flask web server
+├── app.py                  # Flask web server (/predict, /explain, /health, /feedback)
 ├── main.py                 # CLI entry point (training + inference)
-├── requirements.txt        # Python dependencies
+├── requirements.txt        # Pinned dependencies (numpy<2, tensorflow, shap)
+├── requirements.lock       # Frozen environment lockfile
+├── pytest.ini              # Pytest configuration
 │
 ├── src/                    # Core modules
-│   ├── __init__.py
-│   ├── data_loader.py      # Dataset loading
-│   ├── preprocessing.py    # Feature engineering & encoding
-│   ├── model.py            # Neural network architecture
-│   ├── xai_engine.py       # SHAP, deletion/insertion curves
-│   ├── report.py           # Audit report generation
-│   └── inference.py        # Prediction orchestration
+│   ├── config.py           # Centralized thresholds (0.15), weights, and logging
+│   ├── data_loader.py      # Local dataset loader
+│   ├── preprocessing.py    # Leakage-free feature engineering & mode fallback
+│   ├── model.py            # Neural network architecture with EarlyStopping & class_weight
+│   ├── xai_engine.py       # SHAP, deletion curve AUC, sensitivity, counterfactuals
+│   ├── inference.py        # Inference pipeline orchestrator
+│   ├── evaluate.py         # Evaluation reporter (AUC-ROC, PR-AUC, confusion matrix)
+│   └── report.py           # Console and dictionary report generator
 │
-├── models/                 # Saved artifacts
+├── tests/                  # Automated pytest suite
+│   ├── test_threshold.py
+│   ├── test_deletion_auc.py
+│   ├── test_trust_score.py
+│   ├── test_preprocessing.py
+│   ├── test_model_shapes.py
+│   ├── test_counterfactuals.py
+│   └── test_api.py
+│
+├── reports/                # Evaluation & distribution reports
+│   ├── model_eval.json
+│   ├── model_eval.md
+│   └── threshold_sweep.json
+│
+├── models/                 # Serialized model & preprocessor artifacts
 │   ├── black_box_loan_model.keras
 │   ├── scaler.pkl
 │   ├── label_encoders.pkl
 │   └── imputer_*.pkl
 │
-├── templates/              # HTML templates
+├── templates/              # HTML single-page dashboard
 │   └── index.html
 │
-└── static/                 # Frontend assets
+└── static/                 # Frontend styling and scripts
     ├── css/style.css
     └── js/main.js
 ```
 
 ---
 
-## 🧠 How It Works
+## 📈 Model Performance & Validation
 
-### 1. Model Training
-A feedforward neural network is trained on the Home Credit dataset to predict loan default probability.
+Evaluated on 61,503 held-out test applicants from `application_train.csv`:
 
-### 2. SHAP Explanations
-[SHAP (SHapley Additive exPlanations)](https://github.com/slundberg/shap) computes feature importance for each prediction.
+| Metric | Score | Note |
+|---|---|---|
+| **AUC-ROC** | **0.7426** | Global ranking discrimination power |
+| **PR-AUC (Avg Precision)** | **0.2284** | Robust evaluation for 92/8 class imbalance |
+| **Recall @ 0.15 threshold** | **98.89%** | Catches 4,910 out of 4,965 defaulters |
+| **Recall @ 0.50 threshold** | **69.55%** | Standard threshold misses >30% of defaulters |
 
-### 3. Trust Metrics
+---
 
-| Metric | Formula | Interpretation |
-|--------|---------|----------------|
-| **Faithfulness** | Deletion AUC | How much prediction changes when important features are removed |
-| **Robustness** | Sensitivity | Stability of explanations under small input perturbations |
-| **Trust Score** | (F + R) / 2 | Combined trustworthiness metric |
+## 🧠 Explainability & Trust Metrics
 
-### 4. Counterfactuals
-For high-risk predictions, the system suggests minimal changes (e.g., reduce loan amount) to achieve a favorable outcome.
+| Metric | Formulation | Purpose |
+|---|---|---|
+| **Faithfulness** | `1 - Deletion_AUC` | Measures whether removing top SHAP features causes rapid prediction drops |
+| **Robustness** | `1 - Sensitivity` | Measures explanation stability under small numerical Gaussian perturbations ($\sigma=0.01$) |
+| **Trust Score** | `0.5 * Faithfulness + 0.5 * Robustness` | Overall trustworthiness index (HIGH >= 0.8, MEDIUM >= 0.6, LOW < 0.6) |
+| **Counterfactuals** | Income increase (+50% cap) & Credit reduction (-50% cap) | Actionable advice to flip High Risk to Low Risk; co-scales `AMT_ANNUITY` and `AMT_GOODS_PRICE` |
 
 ---
 

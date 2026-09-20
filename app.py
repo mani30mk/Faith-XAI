@@ -24,6 +24,7 @@ from src.xai_engine import (
     compute_trust_score, generate_counterfactuals
 )
 from src.report import generate_text_explanation, generate_audit_report
+from src.config import DECISION_THRESHOLD, logger
 
 app = Flask(__name__)
 
@@ -43,7 +44,7 @@ def initialize():
     MODEL_PATH = "./models/black_box_loan_model.keras"
     PREPROCESSORS_PATH = "./models"
     
-    print("🔄 Loading model and preprocessors...")
+    logger.info("Loading model and preprocessors...")
     
     # Load preprocessors using clean loader
     scaler, label_encoders, imputer_num, imputer_cat = load_preprocessors(PREPROCESSORS_PATH)
@@ -52,7 +53,7 @@ def initialize():
     model = tf.keras.models.load_model(MODEL_PATH)
     
     # Setup SHAP explainer
-    print("🔄 Setting up SHAP explainer...")
+    logger.info("Setting up SHAP explainer...")
     df = load_data()
     df = preprocess_data(df)
     X_raw, y = get_target_and_features(df)
@@ -72,13 +73,46 @@ def initialize():
     
     explainer = shap.KernelExplainer(model_predict, background)
     
-    print("✅ Ready to serve predictions!")
+    logger.info("Ready to serve predictions!")
 
 def parse_and_validate_input(data):
-    """Parses and bounds user inputs to prevent crashes and out-of-distribution extremes."""
+    """
+    Parses and strictly validates user inputs.
+    Returns sanitized dictionary or raises ValueError with descriptive message.
+    """
     if not isinstance(data, dict):
-        raise ValueError("Invalid request body. Expected JSON object.")
+        raise ValueError("Invalid request body: JSON object required.")
         
+    required_num_fields = ["income", "credit", "annuity", "goods_price", "age", "years_employed", "ext_source_2", "ext_source_3"]
+    parsed_nums = {}
+    
+    for f in required_num_fields:
+        val = data.get(f)
+        if val is None or str(val).strip() == "":
+            raise ValueError(f"Missing required field: '{f}'.")
+        try:
+            parsed_nums[f] = float(val)
+        except (ValueError, TypeError):
+            raise ValueError(f"Field '{f}' must be a valid number, got '{val}'.")
+
+    # Range checks
+    if parsed_nums["income"] < 0:
+        raise ValueError("Field 'income' cannot be negative.")
+    if parsed_nums["credit"] <= 0:
+        raise ValueError("Field 'credit' must be greater than zero.")
+    if parsed_nums["annuity"] < 0:
+        raise ValueError("Field 'annuity' cannot be negative.")
+    if parsed_nums["goods_price"] < 0:
+        raise ValueError("Field 'goods_price' cannot be negative.")
+    if not (18 <= parsed_nums["age"] <= 100):
+        raise ValueError(f"Field 'age' must be between 18 and 100, got {parsed_nums['age']}.")
+    if parsed_nums["years_employed"] < 0:
+        raise ValueError("Field 'years_employed' cannot be negative.")
+    if not (0.0 <= parsed_nums["ext_source_2"] <= 1.0):
+        raise ValueError(f"Field 'ext_source_2' must be between 0.0 and 1.0, got {parsed_nums['ext_source_2']}.")
+    if not (0.0 <= parsed_nums["ext_source_3"] <= 1.0):
+        raise ValueError(f"Field 'ext_source_3' must be between 0.0 and 1.0, got {parsed_nums['ext_source_3']}.")
+
     return {
         "NAME_CONTRACT_TYPE": str(data.get("contract_type", "Cash loans")),
         "CODE_GENDER": str(data.get("gender", "M")),
@@ -87,17 +121,17 @@ def parse_and_validate_input(data):
         "NAME_EDUCATION_TYPE": str(data.get("education", "Secondary / secondary special")),
         "NAME_INCOME_TYPE": str(data.get("income_type", "Working")),
         "NAME_FAMILY_STATUS": str(data.get("family_status", "Single / not married")),
-        "AMT_INCOME_TOTAL": max(float(data.get("income", 100000)), 0.0),
-        "AMT_CREDIT": max(float(data.get("credit", 500000)), 1000.0),
-        "AMT_ANNUITY": max(float(data.get("annuity", 25000)), 0.0),
-        "AMT_GOODS_PRICE": max(float(data.get("goods_price", 450000)), 0.0),
-        "DAYS_BIRTH": -int(max(min(float(data.get("age", 30)), 100.0), 18.0) * 365),
-        "DAYS_EMPLOYED": -int(max(float(data.get("years_employed", 5)), 0.0) * 365),
-        "EXT_SOURCE_2": max(min(float(data.get("ext_source_2", 0.5)), 1.0), 0.0),
-        "EXT_SOURCE_3": max(min(float(data.get("ext_source_3", 0.5)), 1.0), 0.0)
+        "AMT_INCOME_TOTAL": parsed_nums["income"],
+        "AMT_CREDIT": parsed_nums["credit"],
+        "AMT_ANNUITY": parsed_nums["annuity"],
+        "AMT_GOODS_PRICE": parsed_nums["goods_price"],
+        "DAYS_BIRTH": -int(parsed_nums["age"] * 365),
+        "DAYS_EMPLOYED": -int(parsed_nums["years_employed"] * 365),
+        "EXT_SOURCE_2": parsed_nums["ext_source_2"],
+        "EXT_SOURCE_3": parsed_nums["ext_source_3"]
     }
 
-def run_explanation_pipeline(user_input, x, prob, decision, threshold=0.15):
+def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_THRESHOLD):
     """Runs SHAP, deletion AUC, sensitivity, and counterfactuals."""
     import pandas as pd
     shap_vals = explainer.shap_values(x, nsamples=200)[0]
@@ -150,6 +184,16 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=0.15):
 def index():
     return render_template('index.html')
 
+@app.route('/health', methods=['GET'])
+def health():
+    """Health check endpoint confirming API, model, and explainer status."""
+    return jsonify({
+        "status": "ok",
+        "model_loaded": model is not None,
+        "explainer_cached": explainer is not None,
+        "decision_threshold": DECISION_THRESHOLD
+    }), 200
+
 @app.route('/predict', methods=['POST'])
 def predict():
     """
@@ -168,26 +212,28 @@ def predict():
         
         # Predict
         prob = float(model.predict(x, verbose=0)[0][0])
-        threshold = 0.15
-        decision = "High Risk" if prob >= threshold else "Low Risk"
+        decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
         response = {
             "success": True,
             "decision": decision,
             "probability": round(prob * 100, 2),
-            "threshold": threshold
+            "threshold": DECISION_THRESHOLD
         }
         
         # Check if full explanation requested (default True for compatibility)
         include_explanation = data.get("include_explanation", True)
         if include_explanation and explainer is not None:
-            exp_results = run_explanation_pipeline(user_input, x, prob, decision, threshold)
+            exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD)
             response.update(exp_results)
         
         return jsonify(response)
         
-    except Exception as e:
+    except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 400
+    except Exception as e:
+        logger.exception("Unexpected error in /predict")
+        return jsonify({"success": False, "error": "Internal server error occurred."}), 500
 
 @app.route('/explain', methods=['POST'])
 def explain():
@@ -203,21 +249,24 @@ def explain():
         
         x = preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_cat)
         prob = float(model.predict(x, verbose=0)[0][0])
-        threshold = 0.15
-        decision = "High Risk" if prob >= threshold else "Low Risk"
+        decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
-        exp_results = run_explanation_pipeline(user_input, x, prob, decision, threshold)
+        exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD)
         
         result = {
             "success": True,
             "decision": decision,
             "probability": round(prob * 100, 2),
+            "threshold": DECISION_THRESHOLD,
             **exp_results
         }
         return jsonify(result)
         
-    except Exception as e:
+    except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 400
+    except Exception as e:
+        logger.exception("Unexpected error in /explain")
+        return jsonify({"success": False, "error": "Internal server error occurred."}), 500
 
 @app.route('/feedback', methods=['POST'])
 def feedback():
@@ -243,10 +292,7 @@ def feedback():
         with open("./models/feedback_log.jsonl", "a") as f:
             f.write(json.dumps(feedback_entry) + "\n")
         
-        print(f"\n--- USER FEEDBACK SAVED ---")
-        print(f"Trust: {trust}/5 | Understanding: {understanding}/5 | Actionability: {actionability}/5")
-        print(f"Average Explanation Quality Score: {avg_score:.2f}/5.0")
-        print(f"---------------------------\n")
+        logger.info(f"User feedback saved: Trust={trust}, Understanding={understanding}, Actionability={actionability} (Avg={avg_score:.2f})")
         
         return jsonify({"success": True, "quality_score": round(avg_score, 2)})
         
@@ -255,5 +301,7 @@ def feedback():
 
 if __name__ == '__main__':
     initialize()
-    app.run(debug=False, host='0.0.0.0', port=5000)
+    debug_mode = os.getenv("FLASK_DEBUG", "0").lower() in ("1", "true")
+    app.run(debug=debug_mode, host='0.0.0.0', port=5000)
+
 
