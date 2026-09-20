@@ -22,16 +22,29 @@ def build_model(input_shape):
     )
     return model
 
-def train_model(model, X, y, epochs=20, batch_size=64):
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
+def train_model(model, X_train, y_train, X_test=None, y_test=None, epochs=20, batch_size=64, use_class_weight=True):
+    """
+    Trains the neural network model with class imbalance handling.
+    If X_test and y_test are omitted, performs an 80/20 stratified split.
+    """
+    if X_test is None or y_test is None:
+        X_train, X_test, y_train, y_test = train_test_split(
+            X_train, y_train, test_size=0.2, random_state=42, stratify=y_train
+        )
     
+    class_weight = None
+    if use_class_weight:
+        neg_count = float((y_train == 0).sum())
+        pos_count = float((y_train == 1).sum())
+        if pos_count > 0:
+            class_weight = {0: 1.0, 1: neg_count / pos_count}
+
     history = model.fit(
         X_train, y_train,
         validation_split=0.1,
         epochs=epochs,
         batch_size=batch_size,
+        class_weight=class_weight,
         verbose=1
     )
     

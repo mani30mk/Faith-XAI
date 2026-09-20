@@ -7,11 +7,12 @@ import tensorflow as tf
 from src.data_loader import load_data
 from src.preprocessing import (
     preprocess_data, get_target_and_features, fit_preprocessors, 
-    save_preprocessors
+    save_preprocessors, transform_data, load_preprocessors
 )
 from src.model import build_model, train_model, save_model
 from src.inference import infer_loan_decision
 from src.report import print_audit_report
+from sklearn.model_selection import train_test_split
 
 # =====================================================
 # Main Execution Flow
@@ -27,40 +28,44 @@ def main():
     
     if model_exists and preprocessors_exist:
         print("✅ Found existing trained model. Skipping training...")
-        # Load preprocessors
-        scaler = joblib.load(os.path.join(PREPROCESSORS_PATH, "scaler.pkl"))
-        label_encoders = joblib.load(os.path.join(PREPROCESSORS_PATH, "label_encoders.pkl"))
-        imputer_num = joblib.load(os.path.join(PREPROCESSORS_PATH, "imputer_num.pkl"))
-        imputer_cat = joblib.load(os.path.join(PREPROCESSORS_PATH, "imputer_cat.pkl"))
+        # Load preprocessors using helper
+        scaler, label_encoders, imputer_num, imputer_cat = load_preprocessors(PREPROCESSORS_PATH)
         
         # Load model
         model = tf.keras.models.load_model(MODEL_PATH)
         
-        # We still need to load data to get X_train for SHAP background
+        # Load data and transform without refitting to prevent leakage
         df = load_data()
         df = preprocess_data(df)
         X_raw, y = get_target_and_features(df)
-        X, _, _, _, _ = fit_preprocessors(X_raw.copy())
         
-        from sklearn.model_selection import train_test_split
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
+        X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+            X_raw, y, test_size=0.2, random_state=42, stratify=y
         )
+        X_train = transform_data(X_train_raw, imputer_num, imputer_cat, label_encoders, scaler)
+        X_test = transform_data(X_test_raw, imputer_num, imputer_cat, label_encoders, scaler)
     else:
         print("🔄 Training new model...")
         # 1. Load Data
         df = load_data()
         
-        # 2. Preprocessing
+        # 2. Preprocessing: Split BEFORE fitting preprocessors (strictly no data leakage)
         df = preprocess_data(df)
         X_raw, y = get_target_and_features(df)
         
-        X, imputer_num, imputer_cat, label_encoders, scaler = fit_preprocessors(X_raw)
+        X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+            X_raw, y, test_size=0.2, random_state=42, stratify=y
+        )
+        
+        X_train, imputer_num, imputer_cat, label_encoders, scaler = fit_preprocessors(X_train_raw)
+        X_test = transform_data(X_test_raw, imputer_num, imputer_cat, label_encoders, scaler)
         save_preprocessors(scaler, label_encoders, imputer_num, imputer_cat)
         
-        # 3. Model Training
-        model = build_model(X.shape[1])
-        history, X_train, X_test, y_train, y_test = train_model(model, X, y)
+        # 3. Model Training (with class imbalance handling)
+        model = build_model(X_train.shape[1])
+        history, X_train, X_test, y_train, y_test = train_model(
+            model, X_train, y_train, X_test, y_test
+        )
         save_model(model)
     
     # 4. Setup XAI
@@ -73,7 +78,7 @@ def main():
     background_mean = np.mean(X_train_np, axis=0)
     
     def model_predict(x):
-        return model.predict(x).reshape(-1)
+        return model.predict(x, verbose=0).reshape(-1)
     
     explainer = shap.KernelExplainer(model_predict, background)
     

@@ -26,11 +26,11 @@ def infer_loan_decision(
     )
 
     # 2. Predict
-    prob = float(model.predict(x)[0][0])
+    prob = float(model.predict(x, verbose=0)[0][0])
     decision = "High Risk" if prob >= threshold else "Low Risk" # Target 1 is Defaulter
     
     # 3. Explain
-    shap_vals = explainer.shap_values(x)[0]
+    shap_vals = explainer.shap_values(x, nsamples=200)[0]
     if len(shap_vals.shape) > 1: shap_vals = shap_vals[0] # Handle shape
     
     explanation_df = pd.DataFrame({"feature": FEATURE_NAMES, "shap_value": shap_vals})
@@ -48,7 +48,7 @@ def infer_loan_decision(
     
     # Insertion Curve (Baseline=Zeros)
     x_masked = np.zeros_like(x)
-    baseline_score = model.predict(x_masked)[0][0]
+    baseline_score = model.predict(x_masked, verbose=0)[0][0]
     
     ins_scores = insertion_curve(model, x.copy(), ranked)
     ins_scores = [baseline_score] + ins_scores
@@ -63,7 +63,7 @@ def infer_loan_decision(
     auc_del_random = np.trapz(del_rand, np.linspace(0, 1, len(del_rand)))
     
     # Sensitivity
-    sensitivity = compute_sensitivity(model, explainer, x)
+    sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
     
     print(f"AUC-Del: {auc_del:.4f} (Rand: {auc_del_random:.4f}) | AUC-Ins: {auc_ins:.4f}")
     
@@ -84,7 +84,8 @@ def infer_loan_decision(
         generate_text_explanation(explanation_df), 
         auc_del, sensitivity, 
         trust,
-        counterfactuals=counterfactuals
+        counterfactuals=counterfactuals,
+        auc_insertion=round(auc_ins, 4)
     )
     
     return report

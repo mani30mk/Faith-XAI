@@ -55,31 +55,76 @@ def get_target_and_features(df):
 
 def fit_preprocessors(X_raw):
     """
-    Fits imputers, label encoders, and scalers.
+    Fits imputers, label encoders, and scalers strictly on training data.
     Returns the fitted objects and the processed X.
     """
+    X_train = X_raw.copy()
+    
     # 1. Imputation
     imputer_num = SimpleImputer(strategy="median")
-    X_raw[NUMERICAL_COLS] = imputer_num.fit_transform(X_raw[NUMERICAL_COLS])
+    X_train[NUMERICAL_COLS] = imputer_num.fit_transform(X_train[NUMERICAL_COLS])
 
     imputer_cat = SimpleImputer(strategy="most_frequent")
-    X_raw[CATEGORICAL_COLS] = imputer_cat.fit_transform(X_raw[CATEGORICAL_COLS])
+    X_train[CATEGORICAL_COLS] = imputer_cat.fit_transform(X_train[CATEGORICAL_COLS])
 
     # 2. Encoding & Scaling
-    X_encoded = X_raw.copy()
     label_encoders = {}
-
     for col in CATEGORICAL_COLS:
         le = LabelEncoder()
-        X_encoded[col] = le.fit_transform(X_encoded[col].astype(str))
+        X_train[col] = le.fit_transform(X_train[col].astype(str))
         label_encoders[col] = le
 
     scaler = StandardScaler()
-    X_encoded[NUMERICAL_COLS] = scaler.fit_transform(X_encoded[NUMERICAL_COLS])
+    X_train[NUMERICAL_COLS] = scaler.fit_transform(X_train[NUMERICAL_COLS])
     
-    X = X_encoded[FEATURE_NAMES].astype(np.float32)
-    
+    X = X_train[FEATURE_NAMES].astype(np.float32)
     return X, imputer_num, imputer_cat, label_encoders, scaler
+
+def transform_data(X_raw, imputer_num, imputer_cat, label_encoders, scaler):
+    """
+    Transforms raw features using already-fitted preprocessors without refitting,
+    preventing data leakage on validation/test/inference sets.
+    """
+    import warnings
+    df = X_raw.copy()
+
+    # Ensure all required columns exist (fill missing with NaN)
+    for col in NUMERICAL_COLS + CATEGORICAL_COLS:
+        if col not in df.columns:
+            df[col] = np.nan
+
+    # 1. Imputation
+    df[NUMERICAL_COLS] = imputer_num.transform(df[NUMERICAL_COLS])
+    df[CATEGORICAL_COLS] = imputer_cat.transform(df[CATEGORICAL_COLS])
+
+    # Most frequent classes from imputer_cat for unseen category fallback
+    most_frequent_map = {
+        col: str(stat) for col, stat in zip(CATEGORICAL_COLS, imputer_cat.statistics_)
+    }
+
+    # 2. Encoding
+    for col in CATEGORICAL_COLS:
+        le = label_encoders[col]
+        known_classes = set(le.classes_)
+        # Map unseen labels to most frequent class
+        mode_val = most_frequent_map.get(col, le.classes_[0])
+        col_vals = df[col].astype(str).values
+        sanitized_vals = []
+        for v in col_vals:
+            if v in known_classes:
+                sanitized_vals.append(v)
+            else:
+                warnings.warn(
+                    f"Unseen label in column '{col}': '{v}'. "
+                    f"Defaulting to most frequent known class '{mode_val}'."
+                )
+                sanitized_vals.append(mode_val)
+        df[col] = le.transform(sanitized_vals)
+
+    # 3. Scaling
+    df[NUMERICAL_COLS] = scaler.transform(df[NUMERICAL_COLS])
+
+    return df[FEATURE_NAMES].astype(np.float32)
 
 def save_preprocessors(scaler, label_encoders, imputer_num, imputer_cat, path="./models"):
     os.makedirs(path, exist_ok=True)
@@ -87,6 +132,13 @@ def save_preprocessors(scaler, label_encoders, imputer_num, imputer_cat, path=".
     joblib.dump(label_encoders, os.path.join(path, "label_encoders.pkl"))
     joblib.dump(imputer_num, os.path.join(path, "imputer_num.pkl"))
     joblib.dump(imputer_cat, os.path.join(path, "imputer_cat.pkl"))
+
+def load_preprocessors(path="./models"):
+    scaler = joblib.load(os.path.join(path, "scaler.pkl"))
+    label_encoders = joblib.load(os.path.join(path, "label_encoders.pkl"))
+    imputer_num = joblib.load(os.path.join(path, "imputer_num.pkl"))
+    imputer_cat = joblib.load(os.path.join(path, "imputer_cat.pkl"))
+    return scaler, label_encoders, imputer_num, imputer_cat
 
 def preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_cat):
     """
@@ -103,33 +155,6 @@ def preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_ca
         df["YEARS_EMPLOYED"] = df["YEARS_EMPLOYED"].apply(lambda x: x if x > 0 else 0)
         df.drop(columns=["DAYS_EMPLOYED"], inplace=True)
 
-    # Ensure all required columns exist (fill with NaN if missing)
-    for col in NUMERICAL_COLS + CATEGORICAL_COLS:
-        if col not in df.columns:
-            df[col] = np.nan
+    transformed_df = transform_data(df, imputer_num, imputer_cat, label_encoders, scaler)
+    return transformed_df.values
 
-    # Impute Numerical
-    df[NUMERICAL_COLS] = imputer_num.transform(df[NUMERICAL_COLS])
-    
-    # Impute Categorical
-    df[CATEGORICAL_COLS] = imputer_cat.transform(df[CATEGORICAL_COLS])
-
-    # Encode
-    for col in CATEGORICAL_COLS:
-        try:
-            df[col] = label_encoders[col].transform(df[col].astype(str))
-        except ValueError as e:
-            # Handle unseen labels by mapping them to the most frequent known class
-            import warnings
-            warnings.warn(
-                f"Unseen label in column '{col}': {df[col].values}. "
-                f"Defaulting to first known class. Original error: {e}"
-            )
-            df[col] = label_encoders[col].transform(
-                [label_encoders[col].classes_[0]]
-            )[0]
-
-    # Scale
-    df[NUMERICAL_COLS] = scaler.transform(df[NUMERICAL_COLS])
-    
-    return df[FEATURE_NAMES].astype(np.float32).values

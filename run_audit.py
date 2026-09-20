@@ -37,16 +37,17 @@ print(f"NumPy version: {np.__version__}")
 from src.data_loader import load_data
 from src.preprocessing import (
     preprocess_data, get_target_and_features, fit_preprocessors,
-    save_preprocessors, FEATURE_NAMES
+    save_preprocessors, transform_data, load_preprocessors, FEATURE_NAMES
 )
 from src.model import build_model, train_model, save_model
+from sklearn.model_selection import train_test_split
 
 # =====================================================
 # 1. LOAD & PREPROCESS DATA
 # =====================================================
 print("\n--- Step 1: Loading Data ---")
 df = load_data()
-print(f"Dataset shape: {df.shape}")
+print(f"Raw data shape: {df.shape}")
 print(f"Target distribution:\n{df['TARGET'].value_counts()}")
 
 df = preprocess_data(df)
@@ -63,26 +64,29 @@ PREPROCESSORS_PATH = "./models"
 model_exists = os.path.exists(MODEL_PATH)
 preprocessors_exist = os.path.exists(os.path.join(PREPROCESSORS_PATH, "scaler.pkl"))
 
+# Split raw data first to ensure no leakage
+X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+    X_raw, y, test_size=0.2, random_state=42, stratify=y
+)
+
 if model_exists and preprocessors_exist:
     print("\n--- Step 2: Loading existing model ---")
-    scaler = joblib.load(os.path.join(PREPROCESSORS_PATH, "scaler.pkl"))
-    label_encoders = joblib.load(os.path.join(PREPROCESSORS_PATH, "label_encoders.pkl"))
-    imputer_num = joblib.load(os.path.join(PREPROCESSORS_PATH, "imputer_num.pkl"))
-    imputer_cat = joblib.load(os.path.join(PREPROCESSORS_PATH, "imputer_cat.pkl"))
+    scaler, label_encoders, imputer_num, imputer_cat = load_preprocessors(PREPROCESSORS_PATH)
     model = tf.keras.models.load_model(MODEL_PATH)
     
-    X, _, _, _, _ = fit_preprocessors(X_raw.copy())
-    from sklearn.model_selection import train_test_split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
+    # Transform without refitting
+    X_train = transform_data(X_train_raw, imputer_num, imputer_cat, label_encoders, scaler)
+    X_test = transform_data(X_test_raw, imputer_num, imputer_cat, label_encoders, scaler)
 else:
     print("\n--- Step 2: Training new model ---")
-    X, imputer_num, imputer_cat, label_encoders, scaler = fit_preprocessors(X_raw)
+    X_train, imputer_num, imputer_cat, label_encoders, scaler = fit_preprocessors(X_train_raw)
+    X_test = transform_data(X_test_raw, imputer_num, imputer_cat, label_encoders, scaler)
     save_preprocessors(scaler, label_encoders, imputer_num, imputer_cat)
     
-    model = build_model(X.shape[1])
-    history, X_train, X_test, y_train, y_test = train_model(model, X, y)
+    model = build_model(X_train.shape[1])
+    history, X_train, X_test, y_train, y_test = train_model(
+        model, X_train, y_train, X_test, y_test
+    )
     save_model(model)
     
     # Print training metrics
@@ -105,7 +109,7 @@ y_pred_binary = (y_pred_prob >= 0.15).astype(int)
 accuracy = accuracy_score(y_test, y_pred_binary)
 try:
     auc = roc_auc_score(y_test, y_pred_prob)
-except:
+except (ValueError, ZeroDivisionError):
     auc = "N/A"
 
 print(f"Test Accuracy (threshold=0.15): {accuracy:.4f}")
@@ -167,7 +171,7 @@ print(f"Risk Probability: {prob:.4f} ({prob*100:.2f}%)")
 print(f"Decision: {decision}")
 
 # SHAP values
-shap_vals = explainer.shap_values(x)[0]
+shap_vals = explainer.shap_values(x, nsamples=200)[0]
 if len(shap_vals.shape) > 1:
     shap_vals = shap_vals[0]
 
@@ -187,7 +191,7 @@ del_scores = [prob] + del_scores
 auc_del = np.trapz(del_scores, np.linspace(0, 1, len(del_scores)))
 
 # Sensitivity
-sensitivity = compute_sensitivity(model, explainer, x)
+sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
 
 # Trust
 trust = compute_trust_score(auc_del, sensitivity)
@@ -230,7 +234,7 @@ print(f"Risk Probability: {prob2:.4f} ({prob2*100:.2f}%)")
 print(f"Decision: {decision2}")
 
 # SHAP values
-shap_vals2 = explainer.shap_values(x2)[0]
+shap_vals2 = explainer.shap_values(x2, nsamples=200)[0]
 if len(shap_vals2.shape) > 1:
     shap_vals2 = shap_vals2[0]
 
@@ -249,7 +253,7 @@ del_scores2 = deletion_curve(model, x2.copy(), ranked2, background_mean)
 del_scores2 = [prob2] + del_scores2
 auc_del2 = np.trapz(del_scores2, np.linspace(0, 1, len(del_scores2)))
 
-sensitivity2 = compute_sensitivity(model, explainer, x2)
+sensitivity2 = compute_sensitivity(model, explainer, x2, nsamples=200)
 trust2 = compute_trust_score(auc_del2, sensitivity2)
 
 print(f"\nFaithfulness (1 - Deletion AUC): {trust2['faithfulness_score']:.4f}")
