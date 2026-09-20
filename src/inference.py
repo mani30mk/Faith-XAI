@@ -2,11 +2,12 @@ import numpy as np
 import pandas as pd
 from .preprocessing import preprocess_input, FEATURE_NAMES
 from .xai_engine import (
-    deletion_curve, insertion_curve, compute_sensitivity, 
-    compute_trust_score, generate_counterfactuals
+    deletion_curve, insertion_curve, compute_sensitivity,
+    compute_trust_score, generate_counterfactuals,
+    compute_robustness_v2
 )
 from .report import generate_text_explanation, generate_audit_report
-from .config import DECISION_THRESHOLD, logger
+from .config import DECISION_THRESHOLD, METRIC_VERSION, logger
 
 def infer_loan_decision(
     user_input, 
@@ -41,7 +42,7 @@ def infer_loan_decision(
     ranked = explanation_df["feature"].tolist()
     initial_score = prob
     
-    # Deletion Curve
+    # Deletion Curve (SHAP-ordered)
     del_scores = deletion_curve(model, x.copy(), ranked, background_mean)
     del_scores = [initial_score] + del_scores
     auc_del = np.trapz(del_scores, np.linspace(0, 1, len(del_scores)))
@@ -54,7 +55,7 @@ def infer_loan_decision(
     ins_scores = [baseline_score] + ins_scores
     auc_ins = np.trapz(ins_scores, np.linspace(0, 1, len(ins_scores)))
     
-    # Random Baselines (Deletion only usually needed for Trust Score logic, but we track both)
+    # Random Baseline Deletion (for v2 faithfulness and comparison)
     random_features = FEATURE_NAMES.copy()
     np.random.shuffle(random_features)
     
@@ -62,12 +63,21 @@ def infer_loan_decision(
     del_rand = [initial_score] + del_rand
     auc_del_random = np.trapz(del_rand, np.linspace(0, 1, len(del_rand)))
     
-    # Sensitivity
-    sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
+    # 5. Robustness & Trust (v1/v2 branching)
+    if METRIC_VERSION == "v2":
+        rob_result = compute_robustness_v2(model, explainer, x, nsamples=200)
+        sensitivity = rob_result["raw_min_corr"]  # for reporting
+        trust = compute_trust_score(
+            auc_del, auc_random=auc_del_random,
+            robustness_v2=rob_result["robustness"]
+        )
+    else:
+        sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
+        trust = compute_trust_score(auc_del, sensitivity=sensitivity)
     
     logger.debug(f"AUC-Del: {auc_del:.4f} (Rand: {auc_del_random:.4f}) | AUC-Ins: {auc_ins:.4f}")
     
-    # Counterfactuals (only if High Risk)
+    # 6. Counterfactuals (only if High Risk)
     counterfactuals = None
     if decision == "High Risk":
         logger.debug("Generating Counterfactuals...")
@@ -76,8 +86,6 @@ def infer_loan_decision(
             imputer_num, imputer_cat, threshold=threshold
         )
         logger.debug(f"Counterfactuals Found: {counterfactuals}")
-
-    trust = compute_trust_score(auc_del, sensitivity)
 
     report = generate_audit_report(
         decision, prob, explanation_df, 
@@ -90,5 +98,6 @@ def infer_loan_decision(
     )
     
     return report
+
 
 

@@ -4,6 +4,7 @@ API integration tests testing /health, /predict, /explain, and input validation 
 """
 import pytest
 from app import app, initialize
+from src.config import DECISION_THRESHOLD
 
 @pytest.fixture(scope="module")
 def client():
@@ -18,7 +19,7 @@ def test_health_endpoint(client):
     assert res.status_code == 200
     data = res.get_json()
     assert data["status"] == "ok"
-    assert data["decision_threshold"] == 0.15
+    assert data["decision_threshold"] == DECISION_THRESHOLD
 
 def test_predict_missing_field_returns_400(client):
     # Missing required field 'income'

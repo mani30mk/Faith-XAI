@@ -64,9 +64,10 @@ def evaluate_model():
     auc_roc = float(roc_auc_score(y_test_np, y_prob))
     pr_auc = float(average_precision_score(y_test_np, y_prob))
     
-    # Metrics at thresholds 0.15 and 0.50
-    metrics_015 = compute_metrics_at_threshold(y_test_np, y_prob, DECISION_THRESHOLD)
+    # Metrics at optimal threshold, 0.50, and legacy 0.15
+    metrics_optimal = compute_metrics_at_threshold(y_test_np, y_prob, DECISION_THRESHOLD)
     metrics_050 = compute_metrics_at_threshold(y_test_np, y_prob, 0.50)
+    metrics_015 = compute_metrics_at_threshold(y_test_np, y_prob, 0.15)
     
     # Percentiles of predicted probability distribution
     quantiles = [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 1.0]
@@ -85,8 +86,10 @@ def evaluate_model():
         },
         "auc_roc": round(auc_roc, 4),
         "pr_auc": round(pr_auc, 4),
-        "metrics_at_0_15": metrics_015,
+        "decision_threshold": DECISION_THRESHOLD,
+        "metrics_at_optimal": metrics_optimal,
         "metrics_at_0_50": metrics_050,
+        "metrics_at_0_15": metrics_015,
         "predicted_probability_distribution": prob_distribution
     }
     
@@ -115,20 +118,20 @@ def evaluate_model():
 
 ---
 
-## 2. Threshold Comparison: 0.15 vs 0.50
+## 2. Threshold Comparison: {DECISION_THRESHOLD} (Cost-Optimal) vs 0.50 vs 0.15 (Legacy)
 
-| Metric | Threshold = 0.15 (Operational) | Threshold = 0.50 (Standard) |
-|---|---|---|
-| **Precision** | {metrics_015['precision']:.4f} | {metrics_050['precision']:.4f} |
-| **Recall (Sensitivity)** | **{metrics_015['recall']:.4f}** | {metrics_050['recall']:.4f} |
-| **F1 Score** | {metrics_015['f1_score']:.4f} | {metrics_050['f1_score']:.4f} |
-| **True Positives (TP)** | {metrics_015['confusion_matrix']['tp']:,} | {metrics_050['confusion_matrix']['tp']:,} |
-| **False Positives (FP)** | {metrics_015['confusion_matrix']['fp']:,} | {metrics_050['confusion_matrix']['fp']:,} |
-| **True Negatives (TN)** | {metrics_015['confusion_matrix']['tn']:,} | {metrics_050['confusion_matrix']['tn']:,} |
-| **False Negatives (FN)** | {metrics_015['confusion_matrix']['fn']:,} | {metrics_050['confusion_matrix']['fn']:,} |
+| Metric | Optimal (tau = {DECISION_THRESHOLD}) | Standard (tau = 0.50) | Legacy (tau = 0.15) |
+|---|---|---|---|
+| **Precision** | {metrics_optimal['precision']:.4f} | {metrics_050['precision']:.4f} | {metrics_015['precision']:.4f} |
+| **Recall (Sensitivity)** | **{metrics_optimal['recall']:.4f}** | {metrics_050['recall']:.4f} | {metrics_015['recall']:.4f} |
+| **F1 Score** | {metrics_optimal['f1_score']:.4f} | {metrics_050['f1_score']:.4f} | {metrics_015['f1_score']:.4f} |
+| **True Positives (TP)** | {metrics_optimal['confusion_matrix']['tp']:,} | {metrics_050['confusion_matrix']['tp']:,} | {metrics_015['confusion_matrix']['tp']:,} |
+| **False Positives (FP)** | {metrics_optimal['confusion_matrix']['fp']:,} | {metrics_050['confusion_matrix']['fp']:,} | {metrics_015['confusion_matrix']['fp']:,} |
+| **True Negatives (TN)** | {metrics_optimal['confusion_matrix']['tn']:,} | {metrics_050['confusion_matrix']['tn']:,} | {metrics_015['confusion_matrix']['tn']:,} |
+| **False Negatives (FN)** | {metrics_optimal['confusion_matrix']['fn']:,} | {metrics_050['confusion_matrix']['fn']:,} | {metrics_015['confusion_matrix']['fn']:,} |
 
 > [!NOTE]
-> At `threshold = 0.15`, the model prioritizes identifying defaulters (recall = {metrics_015['recall']*100:.1f}%), preventing costly defaults, whereas `threshold = 0.50` misses over {((1 - metrics_050['recall'])*100):.1f}% of defaults due to the base-rate skew.
+> At `threshold = {DECISION_THRESHOLD}`, selected via validation-set cost minimization (10x FN + 1x FP), the model achieves an optimal balance between default detection (recall = {metrics_optimal['recall']*100:.1f}%) and false alarm reduction ({metrics_optimal['confusion_matrix']['fp']:,} FPs vs {metrics_015['confusion_matrix']['fp']:,} at tau=0.15).
 
 ---
 
@@ -151,7 +154,7 @@ def evaluate_model():
         f.write(md_content)
         
     logger.info(f"Evaluation complete! Saved reports to:\n  {json_path}\n  {md_path}")
-    print(f"AUC-ROC: {auc_roc:.4f} | PR-AUC: {pr_auc:.4f} | Recall@0.15: {metrics_015['recall']:.4f}")
+    print(f"AUC-ROC: {auc_roc:.4f} | PR-AUC: {pr_auc:.4f} | Recall@{DECISION_THRESHOLD}: {metrics_optimal['recall']:.4f}")
     return report_data
 
 if __name__ == "__main__":

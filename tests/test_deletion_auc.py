@@ -28,3 +28,19 @@ def test_hand_computed_deletion_auc():
     faithfulness = 1.0 - normalize(computed_auc, 0.0, 1.0)
     expected_faithfulness = 1.0 - expected_auc
     assert np.isclose(faithfulness, expected_faithfulness, atol=1e-6)
+
+def test_relative_faithfulness_hand_computed():
+    """
+    v2 faithfulness: (auc_random - auc_shap) / auc_random
+    Hand computation:
+    Suppose auc_random = 0.50 and auc_shap = 0.20.
+    Relative faithfulness = (0.50 - 0.20) / 0.50 = 0.60
+    """
+    from src.xai_engine import compute_faithfulness
+    
+    auc_random = 0.50
+    auc_shap = 0.20
+    faithfulness = compute_faithfulness(auc_shap, auc_random, version="v2")
+    expected = (0.50 - 0.20) / 0.50
+    assert np.isclose(faithfulness, expected, atol=1e-6)
+

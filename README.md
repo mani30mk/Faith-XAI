@@ -26,9 +26,9 @@
 
 | Feature | Description |
 |---------|-------------|
-| **Risk Prediction** | Binary classification (Low/High Risk) with probability scores |
+| **Risk Prediction** | Binary classification (Low/High Risk) with probability scores at threshold 0.55 |
 | **Key Drivers** | Top 5 features influencing each decision with impact direction |
-| **Trust Assessment** | Faithfulness (deletion AUC) and Robustness (sensitivity) metrics |
+| **Trust Assessment** | Faithfulness (vs random baseline) and Robustness (scale-free rank correlation) |
 | **Counterfactuals** | Actionable changes to flip high-risk decisions |
 | **Interactive UI** | Modern dark-themed web dashboard |
 
@@ -127,10 +127,10 @@ graph TD
     
     subgraph "Inference & Explanation Service (app.py)"
         G["User Input JSON"] -->|"POST /predict & POST /explain"| H["preprocess_input()"]
-        H -->|"model.predict(verbose=0)"| I["Risk Probability (Threshold = 0.15)"]
+        H -->|"model.predict(verbose=0)"| I["Risk Probability (Threshold = 0.55)"]
         I --> J["SHAP KernelExplainer (nsamples=200)"]
-        J --> K["Deletion Curve AUC (Faithfulness)"]
-        J --> L["Numeric Perturbation (Robustness)"]
+        J --> K["Deletion Curve AUC vs Random (Faithfulness v2)"]
+        J --> L["Rank-Correlation Stability (Robustness v2)"]
         K & L --> M["Trust Score & Classification"]
         I -->|"High Risk Decision"| N["Bounded Counterfactuals<br/>(Dependent fields co-scaled)"]
     end
@@ -149,7 +149,7 @@ FAITH-XAI/
 ├── pytest.ini              # Pytest configuration
 │
 ├── src/                    # Core modules
-│   ├── config.py           # Centralized thresholds (0.15), weights, and logging
+│   ├── config.py           # Centralized thresholds (0.55), metric version (v2), weights, and logging
 │   ├── data_loader.py      # Local dataset loader
 │   ├── preprocessing.py    # Leakage-free feature engineering & mode fallback
 │   ├── model.py            # Neural network architecture with EarlyStopping & class_weight
@@ -188,27 +188,33 @@ FAITH-XAI/
 
 ---
 
-## 📈 Model Performance & Validation
+## 📈 Model Performance & Threshold Optimization
 
 Evaluated on 61,503 held-out test applicants from `application_train.csv`:
 
-| Metric | Score | Note |
-|---|---|---|
-| **AUC-ROC** | **0.7426** | Global ranking discrimination power |
-| **PR-AUC (Avg Precision)** | **0.2284** | Robust evaluation for 92/8 class imbalance |
-| **Recall @ 0.15 threshold** | **98.89%** | Catches 4,910 out of 4,965 defaulters |
-| **Recall @ 0.50 threshold** | **69.55%** | Standard threshold misses >30% of defaulters |
+| Metric | Cost-Optimal ($\tau = 0.55$) | Standard ($\tau = 0.50$) | Legacy ($\tau = 0.15$) |
+|---|---|---|---|
+| **Precision** | **0.1734** | 0.1545 | 0.0845 |
+| **Recall (Default Detection)** | **62.09%** (3,083 / 4,965) | 69.55% (3,453 / 4,965) | 98.89% (4,910 / 4,965) |
+| **F1 Score** | **0.2711** | 0.2529 | 0.1557 |
+| **False Positives (False Alarms)** | **14,697** | 18,894 | 53,183 |
+| **False Negatives (Missed Defaults)** | 1,882 | 1,512 | 55 |
+| **Total Expected Cost ($10 \cdot \text{FN} + 1 \cdot \text{FP}$)** | **33,517** (Minimum) | 34,014 | 53,733 |
+| **Global AUC-ROC / PR-AUC** | **0.7426 / 0.2284** | 0.7426 / 0.2284 | 0.7426 / 0.2284 |
+
+> [!NOTE]
+> **Threshold Selection ($\tau = 0.55$):** Selected via a 3-way split validation-set cost sweep (64% train / 16% val / 20% test). While $\tau = 0.15$ achieves near-perfect recall, it flags over 86% of all legitimate applicants as defaulters (53,183 false alarms). The cost-optimal threshold $\tau = 0.55$ cuts false alarms by **72.4%** while drastically reducing total expected financial loss.
 
 ---
 
-## 🧠 Explainability & Trust Metrics
+## 🧠 Explainability & Trust Metrics (v2 Framework)
 
 | Metric | Formulation | Purpose |
 |---|---|---|
-| **Faithfulness** | `1 - Deletion_AUC` | Measures whether removing top SHAP features causes rapid prediction drops |
-| **Robustness** | `1 - Sensitivity` | Measures explanation stability under small numerical Gaussian perturbations ($\sigma=0.01$) |
-| **Trust Score** | `0.5 * Faithfulness + 0.5 * Robustness` | Overall trustworthiness index (HIGH >= 0.8, MEDIUM >= 0.6, LOW < 0.6) |
-| **Counterfactuals** | Income increase (+50% cap) & Credit reduction (-50% cap) | Actionable advice to flip High Risk to Low Risk; co-scales `AMT_ANNUITY` and `AMT_GOODS_PRICE` |
+| **Faithfulness (v2)** | $\frac{\text{AUC}_{\text{random}} - \text{AUC}_{\text{shap}}}{\text{AUC}_{\text{random}}}$ | Measures explanation fidelity relative to an uninformative random ablation baseline |
+| **Robustness (v2)** | $\frac{\min(\text{Spearman Rank Corr})}{\text{Noise Ceiling}}$ | Scale-free rank stability under numerical perturbation ($\sigma=0.01$), normalized by explainer sampling noise |
+| **Trust Score (v2)** | $0.5 \cdot \text{Faithfulness} + 0.5 \cdot \text{Robustness}$ | Unified trust index: **HIGH** ($\ge 0.80$), **MEDIUM** ($\ge 0.60$), **LOW** ($< 0.60$) |
+| **Counterfactuals** | Income $\uparrow$ (+50% cap) & Credit $\downarrow$ (-50% cap) | Actionable advice flipping High Risk to Low Risk while co-scaling dependent loan terms |
 
 ---
 

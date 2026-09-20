@@ -6,10 +6,10 @@ import os
 import logging
 
 # Decision Threshold (unified across training evaluation, inference, counterfactuals, and UI)
-DECISION_THRESHOLD = 0.15
+DECISION_THRESHOLD = 0.55
 
 # Trust Metric Configuration
-METRIC_VERSION = os.getenv("METRIC_VERSION", "v1")  # "v1" (baseline study guide) or "v2" (relative & bounded)
+METRIC_VERSION = os.getenv("METRIC_VERSION", "v2")  # "v1" (baseline study guide) or "v2" (relative & bounded)
 TRUST_WEIGHTS = {
     "faithfulness": 0.5,
     "robustness": 0.5

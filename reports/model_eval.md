@@ -16,20 +16,20 @@
 
 ---
 
-## 2. Threshold Comparison: 0.15 vs 0.50
+## 2. Threshold Comparison: 0.55 (Cost-Optimal) vs 0.50 vs 0.15 (Legacy)
 
-| Metric | Threshold = 0.15 (Operational) | Threshold = 0.50 (Standard) |
-|---|---|---|
-| **Precision** | 0.0845 | 0.1545 |
-| **Recall (Sensitivity)** | **0.9889** | 0.6955 |
-| **F1 Score** | 0.1557 | 0.2529 |
-| **True Positives (TP)** | 4,910 | 3,453 |
-| **False Positives (FP)** | 53,183 | 18,894 |
-| **True Negatives (TN)** | 3,355 | 37,644 |
-| **False Negatives (FN)** | 55 | 1,512 |
+| Metric | Optimal (tau = 0.55) | Standard (tau = 0.50) | Legacy (tau = 0.15) |
+|---|---|---|---|
+| **Precision** | 0.1734 | 0.1545 | 0.0845 |
+| **Recall (Sensitivity)** | **0.6209** | 0.6955 | 0.9889 |
+| **F1 Score** | 0.2711 | 0.2529 | 0.1557 |
+| **True Positives (TP)** | 3,083 | 3,453 | 4,910 |
+| **False Positives (FP)** | 14,697 | 18,894 | 53,183 |
+| **True Negatives (TN)** | 41,841 | 37,644 | 3,355 |
+| **False Negatives (FN)** | 1,882 | 1,512 | 55 |
 
 > [!NOTE]
-> At `threshold = 0.15`, the model prioritizes identifying defaulters (recall = 98.9%), preventing costly defaults, whereas `threshold = 0.50` misses over 30.5% of defaults due to the base-rate skew.
+> At `threshold = 0.55`, selected via validation-set cost minimization (10x FN + 1x FP), the model achieves an optimal balance between default detection (recall = 62.1%) and false alarm reduction (14,697 FPs vs 53,183 at tau=0.15).
 
 ---
 

@@ -21,10 +21,11 @@ from src.preprocessing import (
 from src.data_loader import load_data
 from src.xai_engine import (
     deletion_curve, insertion_curve, compute_sensitivity,
-    compute_trust_score, generate_counterfactuals
+    compute_trust_score, generate_counterfactuals,
+    compute_robustness_v2
 )
 from src.report import generate_text_explanation, generate_audit_report
-from src.config import DECISION_THRESHOLD, logger
+from src.config import DECISION_THRESHOLD, METRIC_VERSION, logger
 
 app = Flask(__name__)
 
@@ -142,17 +143,29 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
     explanation_df["abs"] = explanation_df["shap_value"].abs()
     explanation_df = explanation_df.sort_values("abs", ascending=False)
     
-    # AUC metrics
+    # AUC metrics (SHAP-ordered deletion)
     ranked = explanation_df["feature"].tolist()
     del_scores = deletion_curve(model, x.copy(), ranked, background_mean)
     del_scores = [prob] + del_scores
     auc_del = np.trapz(del_scores, np.linspace(0, 1, len(del_scores)))
     
-    # Sensitivity
-    sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
+    # Random baseline deletion (for v2 faithfulness)
+    random_features = FEATURE_NAMES.copy()
+    np.random.shuffle(random_features)
+    del_rand = deletion_curve(model, x.copy(), random_features, background_mean)
+    del_rand = [prob] + del_rand
+    auc_del_random = np.trapz(del_rand, np.linspace(0, 1, len(del_rand)))
     
-    # Trust score
-    trust = compute_trust_score(auc_del, sensitivity)
+    # Robustness & Trust (v1/v2 branching)
+    if METRIC_VERSION == "v2":
+        rob_result = compute_robustness_v2(model, explainer, x, nsamples=200)
+        trust = compute_trust_score(
+            auc_del, auc_random=auc_del_random,
+            robustness_v2=rob_result["robustness"]
+        )
+    else:
+        sensitivity = compute_sensitivity(model, explainer, x, nsamples=200)
+        trust = compute_trust_score(auc_del, sensitivity=sensitivity)
     
     # Counterfactuals
     counterfactuals = None

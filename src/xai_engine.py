@@ -1,9 +1,10 @@
 import numpy as np
 import shap
+from scipy.stats import spearmanr
 from .preprocessing import FEATURE_NAMES, NUMERICAL_COLS, CATEGORICAL_COLS, preprocess_input
 from .config import (
     DECISION_THRESHOLD, TRUST_WEIGHTS, TRUST_THRESHOLDS,
-    CF_CONFIG, METRIC_VERSION, logger
+    CF_CONFIG, METRIC_VERSION, SHAP_CONFIG, logger
 )
 
 def deletion_curve(model, x, feature_order, background_mean):
@@ -34,7 +35,7 @@ def insertion_curve(model, x, feature_order):
 
 def compute_sensitivity(model, explainer, x, sigma=0.01, runs=10, nsamples=200, random_seed=42):
     """
-    Computes explainer robustness to small input perturbations.
+    V1 robustness: max L2 distance between original and noisy SHAP vectors.
     Only numerical features are perturbed to preserve categorical semantic validity.
     """
     if random_seed is not None:
@@ -62,23 +63,140 @@ def compute_sensitivity(model, explainer, x, sigma=0.01, runs=10, nsamples=200, 
 
     return max_diff
 
+
+def _shap_ranking(shap_vals):
+    """Return feature indices ranked by absolute SHAP value (descending)."""
+    return np.argsort(-np.abs(shap_vals))
+
+
+def _safe_shap_values(explainer, x, nsamples=200):
+    """Extract 1-D SHAP vector, handling nested shapes."""
+    vals = explainer.shap_values(x, nsamples=nsamples)[0]
+    if hasattr(vals, 'shape') and len(vals.shape) > 1:
+        vals = vals[0]
+    return np.asarray(vals, dtype=np.float64)
+
+
+def compute_robustness_v2(model, explainer, x, sigma=0.01, runs=10,
+                          nsamples=200, random_seed=42):
+    """
+    V2 scale-free robustness via Spearman rank correlation.
+
+    1. Seed explainer -> deterministic base SHAP rankings
+    2. For each noisy perturbation (numerical features only):
+       - Seed explainer -> deterministic noisy SHAP rankings
+       - Spearman rank correlation with base rankings
+    3. Noise ceiling: two unseeded runs on same input -> Spearman
+    4. robustness = clip(min_corr / noise_ceiling, 0, 1)
+
+    Returns dict with robustness score and diagnostics.
+    """
+    num_indices = [FEATURE_NAMES.index(c) for c in NUMERICAL_COLS if c in FEATURE_NAMES]
+
+    # --- Base SHAP (seeded) ---
+    np.random.seed(random_seed)
+    base_shap = _safe_shap_values(explainer, x, nsamples=nsamples)
+    base_rank = _shap_ranking(base_shap)
+
+    # --- Noise ceiling: two unseeded runs on same unperturbed input ---
+    floor_shap_1 = _safe_shap_values(explainer, x, nsamples=nsamples)
+    floor_shap_2 = _safe_shap_values(explainer, x, nsamples=nsamples)
+    floor_rank_1 = _shap_ranking(floor_shap_1)
+    floor_rank_2 = _shap_ranking(floor_shap_2)
+    noise_ceiling = float(spearmanr(floor_rank_1, floor_rank_2).statistic)
+    # Clamp pathological cases (very few features -> might get NaN)
+    if np.isnan(noise_ceiling) or noise_ceiling < 0.01:
+        noise_ceiling = 1.0  # assume perfect ceiling if measurement fails
+
+    # --- Perturbation runs (seeded for each) ---
+    all_corrs = []
+    for i in range(runs):
+        x_noisy = x.copy()
+        np.random.seed(random_seed + 1000 + i)  # deterministic perturbation
+        noise = np.random.normal(0, sigma, size=len(num_indices))
+        x_noisy[0, num_indices] += noise
+
+        np.random.seed(random_seed)  # same SHAP seed as base
+        noisy_shap = _safe_shap_values(explainer, x_noisy, nsamples=nsamples)
+        noisy_rank = _shap_ranking(noisy_shap)
+
+        corr = float(spearmanr(base_rank, noisy_rank).statistic)
+        if np.isnan(corr):
+            corr = 0.0
+        all_corrs.append(corr)
+
+    raw_min_corr = float(np.min(all_corrs))
+    raw_mean_corr = float(np.mean(all_corrs))
+
+    # Normalize by noise ceiling
+    robustness = float(np.clip(raw_min_corr / noise_ceiling, 0.0, 1.0))
+
+    return {
+        "robustness": robustness,
+        "raw_min_corr": round(raw_min_corr, 4),
+        "raw_mean_corr": round(raw_mean_corr, 4),
+        "noise_ceiling": round(noise_ceiling, 4),
+        "all_corrs": [round(c, 4) for c in all_corrs],
+    }
+
+
+def compute_faithfulness(auc_shap, auc_random=None, version=None):
+    """
+    v1: 1 - normalize(auc_shap, 0, 1)  (absolute, no baseline)
+    v2: clip((auc_random - auc_shap) / auc_random, 0, 1)  (relative to random)
+    """
+    if version is None:
+        version = METRIC_VERSION
+    if version == "v2" and auc_random is not None:
+        if auc_random < 1e-9:
+            return 0.0
+        return float(np.clip((auc_random - auc_shap) / auc_random, 0.0, 1.0))
+    return float(1 - normalize(auc_shap, 0, 1))
+
+
 def normalize(value, min_val, max_val):
     return np.clip((value - min_val) / (max_val - min_val), 0, 1)
 
-def compute_trust_score(auc_del, sensitivity, weights=None, thresholds=None):
+
+def compute_trust_score(auc_del, sensitivity=None, auc_random=None,
+                        robustness_v2=None, weights=None, thresholds=None,
+                        version=None):
+    """
+    Computes the overall trust score from faithfulness and robustness.
+
+    v1 (default when METRIC_VERSION="v1"):
+        faithfulness = 1 - auc_del
+        robustness   = 1 - clip(sensitivity, 0, 1)
+    v2 (default when METRIC_VERSION="v2"):
+        faithfulness = (auc_random - auc_del) / auc_random
+        robustness   = pre-computed rank-correlation score (robustness_v2)
+    """
+    if version is None:
+        version = METRIC_VERSION
     if weights is None:
         weights = TRUST_WEIGHTS
     if thresholds is None:
         thresholds = TRUST_THRESHOLDS
 
-    faithfulness = 1 - normalize(auc_del, 0, 1)
-    robustness = 1 - normalize(sensitivity, 0, 1.0)
-    trust = weights.get("faithfulness", 0.5) * faithfulness + weights.get("robustness", 0.5) * robustness
-    
+    if version == "v2" and auc_random is not None and robustness_v2 is not None:
+        faithfulness = compute_faithfulness(auc_del, auc_random, version="v2")
+        robustness = float(np.clip(robustness_v2, 0.0, 1.0))
+    else:
+        # v1 fallback
+        faithfulness = float(1 - normalize(auc_del, 0, 1))
+        if sensitivity is not None:
+            robustness = float(1 - normalize(sensitivity, 0, 1.0))
+        else:
+            robustness = 0.0
+
+    w_f = weights.get("faithfulness", 0.5)
+    w_r = weights.get("robustness", 0.5)
+    trust = w_f * faithfulness + w_r * robustness
+
     high_thresh = thresholds.get("HIGH", 0.8)
     med_thresh = thresholds.get("MEDIUM", 0.6)
     label = "HIGH TRUST" if trust >= high_thresh else "MEDIUM TRUST" if trust >= med_thresh else "LOW TRUST"
-    
+
     return {
         "trust_score": float(trust),
         "faithfulness_score": float(faithfulness),

@@ -8,7 +8,7 @@ from src.inference import infer_loan_decision
 from src.xai_engine import generate_counterfactuals
 
 def test_decision_threshold_constant():
-    assert DECISION_THRESHOLD == 0.15
+    assert DECISION_THRESHOLD == 0.55
 
 def test_infer_loan_decision_default_threshold():
     sig = inspect.signature(infer_loan_decision)
