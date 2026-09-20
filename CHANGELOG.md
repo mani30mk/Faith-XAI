@@ -116,3 +116,33 @@ All notable changes, bug fixes, and metric upgrades for the FAITH-XAI project ar
 - Reworded the UI faithfulness badge from `"Top 5% (Pass)"` to `"In top 5% of feature sets"` in `static/js/main.js`.
 - Added comprehensive "Known Limitations" section in `README.md` covering off-distribution mean replacement, single-dataset scope, finite cohort sizes, lack of formal fairness audit, `CODE_GENDER` feature presence, proxy explanation metrics, and process-level lock serialization.
 - Documented the benchmark host hardware (Windows 11, Intel Core i5-12500H, 8 GB RAM).
+
+---
+
+## Release v3.0.1 (Serve-Profile Validation & Dual-Mode Serving)
+
+### 1. Empirical Serve-Profile Validation Across Cohorts
+- Ran the exact served configuration (`nsamples = 200` for SHAP; 3 runs at $\sigma = 0.10$ with `nsamples = 100`, `random_seed = 42`) across the identical 100-applicant faithfulness cohort and 30-applicant robustness cohort:
+  - **$k=3$ Percentile $\ge 0.95$ Pass Rate:** **38.0%** (38/100) — *Exact parity with the 1,000-sample audit profile (38.0%)*.
+  - **Mean Faithfulness Percentile:** **0.7906** (Median: 0.8967) vs. audit profile 0.7784.
+  - **Robustness at $\sigma=0.10$ (Top-3 Overlap):** Mean = **0.9000** (Median: 0.8889) vs. audit profile 0.9289.
+  - **Robustness at $\sigma=0.10$ (Spearman Rank):** Mean = **0.5287** (Median: 0.5613) vs. audit profile 0.5645.
+  - **Robustness v3 Combined Score:** **0.7151** vs. audit profile 0.7467.
+  - **Served vs. Audit SHAP Correlation:** Mean Spearman rank correlation = **0.8339** across all 100 applicants, demonstrating high preservation of key feature attributions under a $5\times$ compute reduction.
+  - Persisted validation dataset and comparisons to `reports/served_profile_validation.json`.
+
+### 2. UI Transparency & Quick Estimate Badging
+- Labeled explanation quality metrics in `templates/index.html` with explicit **"Quick Estimate"** badges.
+- Updated metric subtexts to disclose that interactive dashboard values represent quick serving estimates ($n_{\text{samples}}=200$, 3 perturbation runs) rather than exhaustive offline audits.
+
+### 3. Dual-Mode Serving: Interactive vs. Audit Endpoint
+- Implemented `mode` query parameter and payload support (`?mode=served` vs. `?mode=audit`) in `POST /explain` and `POST /predict` in `app.py`:
+  - `mode=served` (default): Fast operational serving with `nsamples=200`, 3 runs at $\sigma=0.10$ with `nsamples=100`. Mean latency = **2.400 s**.
+  - `mode=audit`: Deep offline audit mode on demand with `nsamples=1000`, 10 runs at $\sigma=0.10$ with `nsamples=1000`. Measured latency = **29.135 s**.
+- Persisted benchmark metrics to `reports/mode_latency_benchmark.json`.
+
+### 4. Test Suite & Documentation
+- Added `test_explain_modes` and `@pytest.mark.slow` `test_explain_mode_audit` to `tests/test_api.py`.
+- Updated `README.md` with dedicated "Served vs. Audit Profile" section detailing side-by-side empirical metrics, rank correlations, and latency trade-offs.
+- All 32 automated tests verified passing.
+

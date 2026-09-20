@@ -127,3 +127,44 @@ def test_explainer_multi_applicant_reproducibility(client):
         assert res1["faithfulness_percentile"] == res2["faithfulness_percentile"]
         assert res1["top3_stability_sigma_010"] == res2["top3_stability_sigma_010"]
 
+
+def test_explain_modes(client):
+    payload = {
+        "income": 180000,
+        "credit": 450000,
+        "annuity": 22000,
+        "goods_price": 400000,
+        "age": 35,
+        "years_employed": 8,
+        "ext_source_2": 0.65,
+        "ext_source_3": 0.55
+    }
+    # Default mode is served
+    res_def = client.post('/explain', json=payload).get_json()
+    assert res_def["mode"] == "served"
+    assert "faithfulness_percentile" in res_def
+    assert "top3_stability_sigma_010" in res_def
+
+    # Explicit ?mode=served
+    res_s = client.post('/explain?mode=served', json=payload).get_json()
+    assert res_s["mode"] == "served"
+
+
+@pytest.mark.slow
+def test_explain_mode_audit(client):
+    payload = {
+        "income": 180000,
+        "credit": 450000,
+        "annuity": 22000,
+        "goods_price": 400000,
+        "age": 35,
+        "years_employed": 8,
+        "ext_source_2": 0.65,
+        "ext_source_3": 0.55
+    }
+    res_a = client.post('/explain?mode=audit', json=payload).get_json()
+    assert res_a["mode"] == "audit"
+    assert "faithfulness_percentile" in res_a
+    assert "top3_stability_sigma_010" in res_a
+
+

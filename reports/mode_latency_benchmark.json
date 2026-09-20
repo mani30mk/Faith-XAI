@@ -1,0 +1,38 @@
+{
+  "served_latency": {
+    "mean_s": 2.4,
+    "runs_s": [
+      2.216,
+      2.652,
+      2.331
+    ],
+    "configuration": {
+      "shap_nsamples": 200,
+      "robustness_runs": 3,
+      "robustness_nsamples": 100,
+      "robustness_sigma": 0.1
+    }
+  },
+  "audit_latency": {
+    "mean_s": 29.135,
+    "runs_s": [
+      29.135
+    ],
+    "configuration": {
+      "shap_nsamples": 1000,
+      "robustness_runs": 10,
+      "robustness_nsamples": 1000,
+      "robustness_sigma": 0.1
+    }
+  },
+  "sample_applicant_comparison": {
+    "served": {
+      "faithfulness_pct": 0.967,
+      "top3_stability": 0.8889
+    },
+    "audit": {
+      "faithfulness_pct": 1.0,
+      "top3_stability": 0.9
+    }
+  }
+}

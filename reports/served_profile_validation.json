@@ -1,0 +1,58 @@
+{
+  "metadata": {
+    "created_at": "2026-09-20T16:06:45Z",
+    "served_profile": {
+      "shap_nsamples": 200,
+      "robustness_runs": 3,
+      "robustness_nsamples": 100,
+      "robustness_sigma": 0.1,
+      "random_seed": 42
+    },
+    "audit_profile": {
+      "shap_nsamples": 1000,
+      "robustness_runs": 10,
+      "robustness_nsamples": 1000,
+      "robustness_sigma": 0.1,
+      "random_seed": 42
+    }
+  },
+  "faithfulness_comparison": {
+    "pass_rate_k3_ge_095": {
+      "audit": 0.38,
+      "served": 0.38
+    },
+    "mean_faithfulness_percentile": {
+      "audit": 0.7784,
+      "served": 0.7906
+    },
+    "median_faithfulness_percentile": {
+      "audit": 0.836,
+      "served": 0.8967
+    }
+  },
+  "robustness_comparison_sigma_010": {
+    "mean_top3_overlap": {
+      "audit": 0.9289,
+      "served": 0.9
+    },
+    "median_top3_overlap": {
+      "audit": 0.9667,
+      "served": 0.8889
+    },
+    "mean_spearman": {
+      "audit": 0.5645,
+      "served": 0.5287
+    },
+    "median_spearman": {
+      "audit": 0.5827,
+      "served": 0.5613
+    },
+    "mean_robustness_score": {
+      "audit": 0.7467,
+      "served": 0.7151
+    }
+  },
+  "served_vs_audit_shap_correlation": {
+    "mean_spearman": 0.8339
+  }
+}

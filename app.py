@@ -142,20 +142,30 @@ def parse_and_validate_input(data):
         "EXT_SOURCE_3": parsed_nums["ext_source_3"]
     }
 
-def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_THRESHOLD):
-    """Runs SHAP, k=3 faithfulness percentile, and top-3 stability at sigma=0.10 under thread lock."""
+def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_THRESHOLD, mode="served"):
+    """
+    Runs SHAP, k=3 faithfulness percentile, and top-3 stability at sigma=0.10 under thread lock.
+    Modes:
+      - 'served': nsamples=200 for SHAP, runs=3 at sigma=0.10 with nsamples=100 (fast ~2s quick estimate)
+      - 'audit':  nsamples=1000 for SHAP, runs=10 at sigma=0.10 with nsamples=1000 (deep research audit)
+    """
     import pandas as pd
+    
+    is_audit = (str(mode).lower() == "audit")
+    shap_nsamples = 1000 if is_audit else SHAP_CONFIG.get("nsamples", 200)
+    rob_runs = 10 if is_audit else 3
+    rob_nsamples = 1000 if is_audit else 100
     
     # Thread-safe seeded explanation and perturbation evaluation
     with explainer_lock:
         np.random.seed(SHAP_CONFIG.get("random_seed", 42))
-        shap_vals = explainer.shap_values(x, nsamples=SHAP_CONFIG.get("nsamples", 200))[0]
+        shap_vals = explainer.shap_values(x, nsamples=shap_nsamples)[0]
         if len(shap_vals.shape) > 1:
             shap_vals = shap_vals[0]
         
         # Headline perturbation stability at sigma=0.10
         rob_res = compute_robustness_v3(
-            model, explainer, x, sigma=0.10, runs=3, nsamples=100, random_seed=42
+            model, explainer, x, sigma=0.10, runs=rob_runs, nsamples=rob_nsamples, random_seed=42
         )
     
     explanation_df = pd.DataFrame({"feature": FEATURE_NAMES, "shap_value": shap_vals})
@@ -186,6 +196,7 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
         })
         
     return {
+        "mode": "audit" if is_audit else "served",
         "top_features": top_features,
         "faithfulness_percentile": round(faithfulness_pct, 4),
         "top3_stability_sigma_010": round(top3_stability, 4),
@@ -215,12 +226,14 @@ def predict():
     Fast prediction endpoint.
     If include_explanation is True (default for backward compatibility),
     also generates the full XAI report.
+    Supports mode query parameter or json field: ?mode=audit or ?mode=served (default).
     """
     global model, scaler, label_encoders, imputer_num, imputer_cat, explainer, background_mean
     
     try:
         data = request.json or {}
         user_input = parse_and_validate_input(data)
+        mode = request.args.get("mode", data.get("mode", "served"))
         
         # Preprocess
         x = preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_cat)
@@ -239,7 +252,7 @@ def predict():
         # Check if full explanation requested (default True for compatibility)
         include_explanation = data.get("include_explanation", True)
         if include_explanation and explainer is not None:
-            exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD)
+            exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD, mode=mode)
             response.update(exp_results)
         
         return jsonify(response)
@@ -255,18 +268,20 @@ def explain():
     """
     Dedicated endpoint for comprehensive XAI audit:
     SHAP explanations, deletion faithfulness, robustness sensitivity, and counterfactuals.
+    Supports mode query parameter or json field: ?mode=audit (nsamples=1000, 10 runs) or ?mode=served (nsamples=200, 3 runs).
     """
     global model, scaler, label_encoders, imputer_num, imputer_cat, explainer, background_mean
     
     try:
         data = request.json or {}
         user_input = parse_and_validate_input(data)
+        mode = request.args.get("mode", data.get("mode", "served"))
         
         x = preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_cat)
         prob = float(model.predict(x, verbose=0)[0][0])
         decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
-        exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD)
+        exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD, mode=mode)
         
         result = {
             "success": True,
