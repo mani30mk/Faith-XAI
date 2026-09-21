@@ -88,8 +88,6 @@ pip install -r requirements.txt
 
 ### Configure Kaggle API (Required)
 
-The dataset is downloaded automatically via `kagglehub`, which requires Kaggle credentials:
-
 1. Go to [kaggle.com](https://www.kaggle.com) → Account → Create New API Token
 2. This downloads a `kaggle.json` file
 3. Place it in the correct location:
@@ -100,45 +98,129 @@ The dataset is downloaded automatically via `kagglehub`, which requires Kaggle c
 ### Run the Application
 
 ```bash
-# Train model + run inference examples (uses local application_train.csv)
-python main.py
+# Start the Flask web server (runs standalone with precomputed background matrices)
+python app.py
 
-# Evaluate model performance on test set
-python src/evaluate.py
+# Or run via Docker container (Render / Hugging Face Space compatible):
+docker build -t faith-xai .
+docker run -p 7860:7860 faith-xai
 
-# Run the complete automated test suite
+# Run the complete automated test suite (52 tests, 100% pass)
 pytest tests/ -v
 
-# Start the Flask web server
-python app.py
+# Train model + evaluate on test set (requires application_train.csv)
+python main.py
+python src/evaluate.py
 ```
-
-Open **http://localhost:5000** in your browser.
 
 ---
 
-## Architecture & Data Flow
+## 🏛️ Architecture & Workflows
+
+### 1. Model Training & Offline Calibration Workflow
 
 ```mermaid
-graph TD
-    A["application_train.csv<br/>(307,511 rows × 122 cols)"] -->|data_loader.py| B["Cleaned 15 Features<br/>(DAYS engineered to YEARS)"]
-    B -->|"train_test_split(64% train / 16% val / 20% test)"| C["Train Raw, Val Raw, Test Raw"]
-    C -->|"fit_preprocessors(Train Raw)"| D["Fitted Imputers, Encoders, Scaler"]
-    D -->|"transform_data(Val & Test Raw)"| E["X_train / X_val / X_test (float32)"]
-    E -->|"train_model(class_weight, EarlyStopping)"| F["models/black_box_loan_model.keras<br/>AUC-ROC: 0.7373"]
-    
-    subgraph "Inference & Explanation Service (app.py)"
-        G["User Input JSON"] -->|"POST /predict & POST /explain"| H["preprocess_input()"]
-        H -->|"model.predict(verbose=0)"| I["Risk Score (Threshold = 0.51)<br/>Platt Calibrated Display (0.0887)"]
-        I --> J["SHAP KernelExplainer (Thread-Safe)"]
-        J --> K["Exhaustive Combinatorial Oracle (k=3, 5)<br/>(Faithfulness v3 Percentile Rank)"]
-        J --> L["Numeric Perturbation Stability (σ=0.10)<br/>(Robustness v3 Top-3 Overlap & Spearman)"]
-        K & L --> M["Decoupled Explanation Quality Metrics<br/>(No Composite Score)"]
-        I -->|"High Risk Decision"| N["Bounded Counterfactuals<br/>(Dependent fields co-scaled)"]
+flowchart TD
+    subgraph DataPrep ["1. Data Ingestion & Splitting"]
+        A["Raw Dataset<br/>(application_train.csv: 307k rows)"] --> B["Feature Engineering & Filtering<br/>• Select 15 features<br/>• Convert DAYS to YEARS (Age, Employed)"]
+        B --> C["80% Train / 20% Test Split<br/>(Stratified by Target, seed=42)"]
+        C -->|20% Holdout| D["Test Set (61,503 rows)<br/>Reserved for Final Audit"]
+        C -->|80% Train Full| E["64% Train / 16% Validation Split<br/>(Stratified, seed=123)"]
+        E -->|64% Split| F["Training Set (196,807 rows)"]
+        E -->|16% Split| G["Validation Set (49,202 rows)"]
     end
+
+    subgraph Preprocessing ["2. Preprocessor Fitting (No Data Leakage)"]
+        F --> H["Fit on 64% Train ONLY:<br/>• Numerical Imputer (Median)<br/>• Categorical Imputer (Mode)<br/>• Label Encoders<br/>• RobustScaler"]
+        H --> I["Save Preprocessors<br/>(models/*.joblib)"]
+    end
+
+    subgraph ModelTrain ["3. Neural Network Training"]
+        F & H --> J["Transform Train Data (X_train)"]
+        J --> K["Train 3-Layer MLP Architecture:<br/>• Dense(64, ReLU) + Dropout(0.2)<br/>• Dense(32, ReLU) + Dropout(0.2)<br/>• Dense(16, ReLU)<br/>• Dense(1, Sigmoid)"]
+        G & H --> L["Validate on Transformed Validation Set"]
+        K & L --> M["Early Stopping on Val Loss"]
+        M --> N["Save Model Weights<br/>(models/black_box_loan_model.keras)"]
+    end
+
+    subgraph CalibrationThreshold ["4. Calibration & Threshold Optimization"]
+        N & G --> O["Predict Raw Scores on 16% Val Set"]
+        O --> P["Fit Platt Scaler (Logistic Regression)<br/>on Validation Logits & True Labels"]
+        P --> Q["Save Platt Calibrator<br/>(models/calibrator_platt.joblib)"]
+        O --> R["Grid Search on 10:1 Cost Ratio<br/>Loss = 10 × FN + 1 × FP"]
+        R --> S["Optimal Decision Threshold: τ* = 0.51<br/>Calibrated Threshold: τ_cal = 8.87%"]
+    end
+
+    subgraph XAIOffline ["5. SHAP Background Precomputation"]
+        J --> T["Sample 100 Background Rows<br/>shap.sample(X_train_np, 100, seed=42)"]
+        T --> U["Compute Baseline Feature Mean Vector<br/>background_mean = np.mean(X_train_np, axis=0)"]
+        U --> V["Save Artifacts:<br/>• artifacts/background_100.npy (6 KB)<br/>• artifacts/background_mean.npy (120 B)"]
+    end
+
+    style DataPrep fill:#f8fafc,stroke:#64748b,stroke-width:2px
+    style Preprocessing fill:#eff6ff,stroke:#3b82f6,stroke-width:2px
+    style ModelTrain fill:#f0fdf4,stroke:#22c55e,stroke-width:2px
+    style CalibrationThreshold fill:#fefce8,stroke:#eab308,stroke-width:2px
+    style XAIOffline fill:#faf5ff,stroke:#a855f7,stroke-width:2px
 ```
 
-<!-- Real serving flow: The frontend submits to POST /predict, which bundles raw prediction and full online explanation (SHAP n=200, 3-run top-3 stability at sigma=0.10, k=3 faithfulness percentile) in a single request taking ~2.4–2.5 s; /feedback is called asynchronously upon user rating. -->
+### 2. Online Inference & Explanation Audit Workflow (`/predict`)
+
+```mermaid
+flowchart TD
+    subgraph ClientInput ["1. User Submission"]
+        A["Applicant fills Web Form<br/>(Personal, Income, Loan Amount, Scores)"] --> B["Browser sends POST /predict<br/>(JSON payload)"]
+    end
+
+    subgraph PreprocessingPipeline ["2. Validation & Preprocessing (~1 ms)"]
+        B --> C["parse_and_validate_input()<br/>• Strict type & range validation<br/>• Negative value & age guards"]
+        C --> D["preprocess_input()<br/>Apply saved Scaler, Imputers & Encoders<br/>(NO refitting)"]
+        D --> E["Normalized Input Vector x (1 × 15)"]
+    end
+
+    subgraph PredictionEngine ["3. Model Inference & Calibration (~1 ms)"]
+        E --> F["Forward Pass:<br/>model.predict(x)"]
+        F --> G["Raw Risk Score p ∈ [0, 1]"]
+        G --> H{"Is p ≥ 0.51?"}
+        H -->|Yes| I["Decision: High Risk"]
+        H -->|No| J["Decision: Low Risk"]
+        G --> K["Platt Calibrator:<br/>calibrator_platt.predict_proba([[p]])"]
+        K --> L["Calibrated Default Probability %<br/>(e.g., 8.87%)"]
+    end
+
+    subgraph XAIEngine ["4. XAI Explanation Pipeline (~1.5 s, Thread-Locked)"]
+        E --> M["KernelExplainer with background_100.npy<br/>explainer.shap_values(x, nsamples=200)"]
+        M --> N["Top Key Feature Drivers<br/>(Impact magnitude & signed direction)"]
+        N --> O["Human-Readable Explanation Text:<br/>e.g., 'External Score 3 (0.10) raises risk by 0.22'"]
+        
+        %% Faithfulness
+        E & M --> P["Faithfulness Audit (NO Retraining):<br/>• Generate all 455 subsets of 3 features<br/>• Ablate by replacing with background_mean<br/>• Single vectorized forward pass: model.predict(X_batch)<br/>• Rank SHAP top-3 drop vs all 454 other combinations"]
+        P --> Q["Faithfulness Percentile Rank<br/>(e.g., 85th percentile)"]
+        
+        %% Robustness
+        E & M --> R["Stability Audit (NO Retraining):<br/>• Add Gaussian noise: x' = x + N(0, σ=0.10²)<br/>• Recalculate SHAP on 3 perturbed copies<br/>• Calculate overlap of top-3 features"]
+        R --> S["Top-3 Stability Score<br/>(e.g., 93% of top-3 kept)"]
+
+        %% Counterfactuals
+        E & I --> T["Actionable Counterfactual Search:<br/>• Test income up to +50%<br/>• Test loan credit down to -50%<br/>• Step = 10%"]
+        T --> U{"Did any step<br/>cross p < 0.51?"}
+        U -->|Yes| V["Green Action Item:<br/>'Reduce Loan Amount to ...'"]
+        U -->|No| W["Amber Neutral Notice:<br/>'No simple changes found (tested up to +50%...)'"]
+    end
+
+    subgraph ResponseUI ["5. Client Display"]
+        I & J & L & N & O & Q & S & V & W --> X["Assemble JSON Response<br/>(decision, probability, drivers, audit scores)"]
+        X --> Y["Render Web Interface:<br/>• Decision Banner & Risk Score<br/>• Top Drivers Chart<br/>• Faithfulness & Stability Progress Bars<br/>• Counterfactual Action Items<br/>• Human-Readable Text Explanation"]
+    end
+
+    style ClientInput fill:#f8fafc,stroke:#64748b,stroke-width:2px
+    style PreprocessingPipeline fill:#eff6ff,stroke:#3b82f6,stroke-width:2px
+    style PredictionEngine fill:#f0fdf4,stroke:#22c55e,stroke-width:2px
+    style XAIEngine fill:#faf5ff,stroke:#a855f7,stroke-width:2px
+    style ResponseUI fill:#fefce8,stroke:#eab308,stroke-width:2px
+```
+
+<!-- Real serving flow: The frontend submits to POST /predict, which bundles raw prediction and full online explanation (SHAP n=200, 3-run top-3 stability at sigma=0.10, k=3 faithfulness percentile) in a single request taking ~1.5–2.0 s; /feedback is called asynchronously upon user rating. -->
 
 ---
 
@@ -148,41 +230,60 @@ graph TD
 FAITH-XAI/
 ├── app.py                  # Flask web server (/predict, /explain, /health, /feedback)
 ├── main.py                 # CLI entry point (training + inference)
-├── requirements.txt        # Pinned dependencies (numpy<2, tensorflow, shap)
+├── requirements.txt        # Pinned production dependencies (tensorflow-cpu, gunicorn, shap)
 ├── requirements.lock       # Frozen environment lockfile
 ├── pytest.ini              # Pytest configuration
+├── Dockerfile              # Production containerfile (Render & Hugging Face Space)
+│
+├── deploy/                 # Deployment tooling & configs
+│   ├── Dockerfile          # Pinned Python 3.10-slim Dockerfile
+│   ├── README.md           # Hugging Face Space front matter
+│   ├── requirements.txt    # Frozen deployment requirements
+│   ├── .dockerignore       # Clean build exclusions
+│   └── build_space.py      # Assembly script for space_build/ bundle
 │
 ├── src/                    # Core modules
-│   ├── config.py           # Centralized thresholds (0.55), metric version (v2), weights, and logging
-│   ├── data_loader.py      # Local dataset loader
+│   ├── config.py           # Thresholds (0.51), metric version, CF ranges, and logging
+│   ├── data_loader.py      # Local dataset loader with lazy kagglehub import
 │   ├── preprocessing.py    # Leakage-free feature engineering & mode fallback
 │   ├── model.py            # Neural network architecture with EarlyStopping & class_weight
 │   ├── xai_engine.py       # SHAP, deletion curve AUC, sensitivity, counterfactuals
 │   ├── inference.py        # Inference pipeline orchestrator
 │   ├── evaluate.py         # Evaluation reporter (AUC-ROC, PR-AUC, confusion matrix)
-│   └── report.py           # Console and dictionary report generator
+│   └── report.py           # Human-readable signed SHAP explanations & audit dicts
 │
-├── tests/                  # Automated pytest suite
+├── artifacts/              # Precomputed lightweight runtime matrices
+│   ├── background_100.npy  # Exact 100-row precomputed SHAP background (6 KB)
+│   └── background_mean.npy # Baseline feature mean vector (120 B)
+│
+├── tests/                  # Automated pytest suite (52 tests, 100% pass)
 │   ├── test_threshold.py
 │   ├── test_deletion_auc.py
 │   ├── test_trust_score.py
 │   ├── test_preprocessing.py
 │   ├── test_model_shapes.py
 │   ├── test_counterfactuals.py
-│   └── test_api.py
+│   ├── test_api.py
+│   ├── test_frontend_api_alignment.py
+│   ├── test_negative_controls.py
+│   └── test_privacy.py
 │
-├── reports/                # Evaluation & distribution reports
-│   ├── model_eval.json
+├── reports/                # Evaluation & audit reports
 │   ├── model_eval.md
-│   └── threshold_sweep.json
+│   ├── calibration_report.md
+│   ├── calibration_bins.md
+│   ├── final_checks.md
+│   └── validity_checks_v3.md
 │
-├── models/                 # Serialized model & preprocessor artifacts
+├── models/                 # Serialized model & preprocessor artifacts (~200 KB)
 │   ├── black_box_loan_model.keras
-│   ├── scaler.pkl
-│   ├── label_encoders.pkl
-│   └── imputer_*.pkl
+│   ├── calibrator_platt.joblib
+│   ├── calibrator_isotonic.joblib
+│   ├── scaler.joblib
+│   ├── label_encoders.joblib
+│   └── imputer_*.joblib
 │
-├── templates/              # HTML single-page dashboard
+├── templates/              # HTML single-page dashboard with notice banner
 │   └── index.html
 │
 └── static/                 # Frontend styling and scripts
