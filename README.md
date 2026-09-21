@@ -121,47 +121,31 @@ python src/evaluate.py
 
 ```mermaid
 flowchart TD
-    subgraph DataPrep ["1. Data Ingestion & Splitting"]
-        A["Raw Dataset<br/>(application_train.csv: 307k rows)"] --> B["Feature Engineering & Filtering<br/>• Select 15 features<br/>• Convert DAYS to YEARS (Age, Employed)"]
-        B --> C["80% Train / 20% Test Split<br/>(Stratified by Target, seed=42)"]
-        C -->|20% Holdout| D["Test Set (61,503 rows)<br/>Reserved for Final Audit"]
-        C -->|80% Train Full| E["64% Train / 16% Validation Split<br/>(Stratified, seed=123)"]
-        E -->|64% Split| F["Training Set (196,807 rows)"]
-        E -->|16% Split| G["Validation Set (49,202 rows)"]
-    end
+    A["<b>1. Raw Dataset & 3-Way Stratified Split</b><br/>307,511 rows (15 features)<br/>• 64% Train (196,807) &bull; 16% Val (49,202) &bull; 20% Test (61,503)"]
+    
+    B["<b>2. Leakage-Free Preprocessing</b><br/>Imputers, Encoders & RobustScaler fit <i>strictly on 64% Train</i>"]
 
-    subgraph Preprocessing ["2. Preprocessor Fitting (No Data Leakage)"]
-        F --> H["Fit on 64% Train ONLY:<br/>• Numerical Imputer (Median)<br/>• Categorical Imputer (Mode)<br/>• Label Encoders<br/>• RobustScaler"]
-        H --> I["Save Preprocessors<br/>(models/*.joblib)"]
-    end
+    C["<b>3. Neural Network Training</b><br/>3-Layer MLP (64-32-16) with EarlyStopping on Val loss"]
 
-    subgraph ModelTrain ["3. Neural Network Training"]
-        F & H --> J["Transform Train Data (X_train)"]
-        J --> K["Train 3-Layer MLP Architecture:<br/>• Dense(64, ReLU) + Dropout(0.2)<br/>• Dense(32, ReLU) + Dropout(0.2)<br/>• Dense(16, ReLU)<br/>• Dense(1, Sigmoid)"]
-        G & H --> L["Validate on Transformed Validation Set"]
-        K & L --> M["Early Stopping on Val Loss"]
-        M --> N["Save Model Weights<br/>(models/black_box_loan_model.keras)"]
-    end
+    D["<b>4. Platt Calibration & Cost Optimization</b><br/>Fit Platt Scaler on Val logits & optimize threshold (τ* = 0.51)"]
 
-    subgraph CalibrationThreshold ["4. Calibration & Threshold Optimization"]
-        N & G --> O["Predict Raw Scores on 16% Val Set"]
-        O --> P["Fit Platt Scaler (Logistic Regression)<br/>on Validation Logits & True Labels"]
-        P --> Q["Save Platt Calibrator<br/>(models/calibrator_platt.joblib)"]
-        O --> R["Grid Search on 10:1 Cost Ratio<br/>Loss = 10 × FN + 1 × FP"]
-        R --> S["Optimal Decision Threshold: τ* = 0.51<br/>Calibrated Threshold: τ_cal = 8.87%"]
-    end
+    E["<b>5. SHAP Background Precomputation</b><br/>Sample 100 Train rows for fast runtime attribution matrix"]
 
-    subgraph XAIOffline ["5. SHAP Background Precomputation"]
-        J --> T["Sample 100 Background Rows<br/>shap.sample(X_train_np, 100, seed=42)"]
-        T --> U["Compute Baseline Feature Mean Vector<br/>background_mean = np.mean(X_train_np, axis=0)"]
-        U --> V["Save Artifacts:<br/>• artifacts/background_100.npy (6 KB)<br/>• artifacts/background_mean.npy (120 B)"]
-    end
+    F["<b>6. Serialized Serving Artifacts</b><br/>models/black_box_loan_model.keras &bull; models/*.joblib &bull; artifacts/*.npy"]
 
-    style DataPrep fill:#f8fafc,stroke:#64748b,stroke-width:2px
-    style Preprocessing fill:#eff6ff,stroke:#3b82f6,stroke-width:2px
-    style ModelTrain fill:#f0fdf4,stroke:#22c55e,stroke-width:2px
-    style CalibrationThreshold fill:#fefce8,stroke:#eab308,stroke-width:2px
-    style XAIOffline fill:#faf5ff,stroke:#a855f7,stroke-width:2px
+    A --> B
+    B --> C
+    C --> D
+    C --> E
+    D --> F
+    E --> F
+
+    style A fill:#f8fafc,stroke:#64748b,stroke-width:2px
+    style B fill:#eff6ff,stroke:#3b82f6,stroke-width:2px
+    style C fill:#f0fdf4,stroke:#22c55e,stroke-width:2px
+    style D fill:#fefce8,stroke:#eab308,stroke-width:2px
+    style E fill:#faf5ff,stroke:#a855f7,stroke-width:2px
+    style F fill:#ecfdf5,stroke:#059669,stroke-width:2px
 ```
 
 ### 2. Online Inference & Explanation Audit Workflow (`/predict`)
