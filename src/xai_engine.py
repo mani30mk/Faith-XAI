@@ -42,7 +42,7 @@ def compute_sensitivity(model, explainer, x, sigma=0.01, runs=10, nsamples=200, 
     if random_seed is not None:
         np.random.seed(random_seed)
 
-    base = explainer.shap_values(x, nsamples=nsamples)[0]
+    base = explainer.shap_values(x, nsamples=nsamples, silent=True)[0]
     if isinstance(base, (list, np.ndarray)) and len(base.shape) > 0:
         base = base[0] if len(base.shape) > 1 else base
 
@@ -55,7 +55,7 @@ def compute_sensitivity(model, explainer, x, sigma=0.01, runs=10, nsamples=200, 
         noise = np.random.normal(0, sigma, size=len(num_indices))
         x_noisy[0, num_indices] += noise
 
-        shap_noisy = explainer.shap_values(x_noisy, nsamples=nsamples)[0]
+        shap_noisy = explainer.shap_values(x_noisy, nsamples=nsamples, silent=True)[0]
         if len(shap_noisy.shape) > 1:
             shap_noisy = shap_noisy[0]
 
@@ -72,7 +72,7 @@ def _shap_ranking(shap_vals):
 
 def _safe_shap_values(explainer, x, nsamples=200):
     """Extract 1-D SHAP vector, handling nested shapes."""
-    vals = explainer.shap_values(x, nsamples=nsamples)[0]
+    vals = explainer.shap_values(x, nsamples=nsamples, silent=True)[0]
     if hasattr(vals, 'shape') and len(vals.shape) > 1:
         vals = vals[0]
     return np.asarray(vals, dtype=np.float64)

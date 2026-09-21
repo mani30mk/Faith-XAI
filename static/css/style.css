@@ -250,6 +250,15 @@ body {
     cursor: pointer;
 }
 
+.field-limitation-note {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 5px;
+    line-height: 1.35;
+}
+
 .form-disclaimer {
     font-size: 0.825rem;
     color: var(--text-secondary);
@@ -441,6 +450,38 @@ body {
     font-size: 1.05rem;
 }
 
+.decision-prob {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.risk-score-display {
+    font-size: 1.05rem;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.calibrated-prob-display {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+}
+
+.boundary-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 3px 10px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #d97706;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    width: fit-content;
+}
+
 .decision-card.high-risk {
     background: var(--accent-red-light);
     border-color: var(--accent-red-border);
@@ -535,7 +576,37 @@ body {
     color: var(--accent-green-hover);
 }
 
-/* Trust Card */
+.drivers-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.legend-units {
+    margin-left: auto;
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+/* Explanation Quality / Audit Card */
+.explanation-audit-card,
+.trust-card {
+    background: var(--bg-card);
+}
 .trust-content {
     display: flex;
     gap: 24px;

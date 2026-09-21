@@ -42,10 +42,11 @@ imputer_num = None
 imputer_cat = None
 explainer = None
 background_mean = None
+calibrator_platt = None
 
 def initialize():
     """Load model, preprocessors, and setup SHAP explainer without data leakage"""
-    global model, scaler, label_encoders, imputer_num, imputer_cat, explainer, background_mean
+    global model, scaler, label_encoders, imputer_num, imputer_cat, explainer, background_mean, calibrator_platt
     
     MODEL_PATH = "./models/black_box_loan_model.keras"
     PREPROCESSORS_PATH = "./models"
@@ -54,6 +55,14 @@ def initialize():
     
     # Load preprocessors using clean loader
     scaler, label_encoders, imputer_num, imputer_cat = load_preprocessors(PREPROCESSORS_PATH)
+    
+    # Load Platt calibrator
+    platt_path = os.path.join(PREPROCESSORS_PATH, "calibrator_platt.joblib")
+    if os.path.exists(platt_path):
+        calibrator_platt = joblib.load(platt_path)
+        logger.info("Loaded Platt calibrator successfully.")
+    else:
+        calibrator_platt = None
     
     # Load model
     model = tf.keras.models.load_model(MODEL_PATH)
@@ -159,7 +168,7 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
     # Thread-safe seeded explanation and perturbation evaluation
     with explainer_lock:
         np.random.seed(SHAP_CONFIG.get("random_seed", 42))
-        shap_vals = explainer.shap_values(x, nsamples=shap_nsamples)[0]
+        shap_vals = explainer.shap_values(x, nsamples=shap_nsamples, silent=True)[0]
         if len(shap_vals.shape) > 1:
             shap_vals = shap_vals[0]
         
@@ -242,11 +251,18 @@ def predict():
         prob = float(model.predict(x, verbose=0)[0][0])
         decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
+        cal_prob = float(calibrator_platt.predict_proba(np.array([[prob]]))[:, 1][0]) if calibrator_platt is not None else prob
+        cal_prob_pct = round(cal_prob * 100, 2)
+        
         response = {
             "success": True,
             "decision": decision,
+            "risk_score": round(prob, 4),
             "probability": round(prob * 100, 2),
-            "threshold": DECISION_THRESHOLD
+            "calibrated_default_probability_pct": cal_prob_pct,
+            "threshold": DECISION_THRESHOLD,
+            "calibrated_threshold": CALIBRATED_THRESHOLD,
+            "calibrated_threshold_pct": round(CALIBRATED_THRESHOLD * 100, 2)
         }
         
         # Check if full explanation requested (default True for compatibility)
@@ -281,13 +297,20 @@ def explain():
         prob = float(model.predict(x, verbose=0)[0][0])
         decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
+        cal_prob = float(calibrator_platt.predict_proba(np.array([[prob]]))[:, 1][0]) if calibrator_platt is not None else prob
+        cal_prob_pct = round(cal_prob * 100, 2)
+        
         exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD, mode=mode)
         
         result = {
             "success": True,
             "decision": decision,
+            "risk_score": round(prob, 4),
             "probability": round(prob * 100, 2),
+            "calibrated_default_probability_pct": cal_prob_pct,
             "threshold": DECISION_THRESHOLD,
+            "calibrated_threshold": CALIBRATED_THRESHOLD,
+            "calibrated_threshold_pct": round(CALIBRATED_THRESHOLD * 100, 2),
             **exp_results
         }
         return jsonify(result)
@@ -303,15 +326,15 @@ def feedback():
     """Handle user feedback submission for explanation quality and persist to file"""
     try:
         data = request.json or {}
-        trust = float(data.get('trust', 0))
+        confidence = float(data.get('confidence', data.get('trust', 0)))
         understanding = float(data.get('understanding', 0))
         actionability = float(data.get('actionability', 0))
         
-        avg_score = (trust + understanding + actionability) / 3
+        avg_score = (confidence + understanding + actionability) / 3
         
         feedback_entry = {
             "timestamp": datetime.datetime.utcnow().isoformat(),
-            "trust": trust,
+            "confidence": confidence,
             "understanding": understanding,
             "actionability": actionability,
             "quality_score": round(avg_score, 2)
@@ -322,7 +345,7 @@ def feedback():
         with open("./models/feedback_log.jsonl", "a") as f:
             f.write(json.dumps(feedback_entry) + "\n")
         
-        logger.info(f"User feedback saved: Trust={trust}, Understanding={understanding}, Actionability={actionability} (Avg={avg_score:.2f})")
+        logger.info(f"User feedback saved: Confidence={confidence}, Understanding={understanding}, Actionability={actionability} (Avg={avg_score:.2f})")
         
         return jsonify({"success": True, "quality_score": round(avg_score, 2)})
         
@@ -332,6 +355,7 @@ def feedback():
 if __name__ == '__main__':
     initialize()
     debug_mode = os.getenv("FLASK_DEBUG", "0").lower() in ("1", "true")
-    app.run(debug=debug_mode, host='0.0.0.0', port=5000)
+    host = os.getenv("HOST", "127.0.0.1")
+    app.run(debug=debug_mode, host=host, port=5000)
 
 

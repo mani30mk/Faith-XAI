@@ -42,10 +42,11 @@ Clean, organized form for entering loan application details.
 
 ### Results Dashboard
 ```
-┌─────────────────────────────────────────────────┐
-│  LOW RISK                                       │
-│  Risk Probability: 9.87% (Calibrated: 1.82%)    │
-├─────────────────────────────────────────────────┤
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│  LOW RISK                                                                       │
+│  Risk score 0.4812 (flag threshold 0.51)                                        │
+│  Estimated default probability: 8.24% (Platt calibrated)                        │
+├─────────────────────────────────────────────────────────────────────────────────┤
 │  Key Drivers             │  Explanation Quality │
 │  ─────────────────────   │  ─────────────────── │
 │  Education      ↓ 0.0172 │  Faithfulness (k=3): │
@@ -136,6 +137,8 @@ graph TD
         I -->|"High Risk Decision"| N["Bounded Counterfactuals<br/>(Dependent fields co-scaled)"]
     end
 ```
+
+<!-- Real serving flow: The frontend submits to POST /predict, which bundles raw prediction and full online explanation (SHAP n=200, 3-run top-3 stability at sigma=0.10, k=3 faithfulness percentile) in a single request taking ~2.4–2.5 s; /feedback is called asynchronously upon user rating. -->
 
 ---
 
@@ -245,8 +248,9 @@ Evaluated across 30 test cohort applicants ($n_{\text{samples}}=1000$, 10 runs p
 - **Statistical Significance:** Paired Wilcoxon real vs. random $p = 3.96 \times 10^{-14}$.
 
 ### Measured Service Latencies
-- **Fast Prediction (`POST /predict`):** Mean = **89.6 ms** (Median = 87.3 ms, Min = 76.4 ms, Max = 131.2 ms).
+- **Fast Prediction (`POST /predict` standalone):** Mean = **89.6 ms** (Median = 87.3 ms, Min = 76.4 ms, Max = 131.2 ms).
 - **Full Explanation (`POST /explain`):** Mean = **2,489.4 ms** (~2.49 s, Median = 2,481.7 ms, thread-safe with explainer mutex).
+- **Interactive Serving Flow & Timings:** The frontend web form calls `POST /predict` (with default explanation enabled), executing both raw prediction and the online explanation pipeline in a single round-trip taking ~2.4–2.5 s. The `/feedback` endpoint records user evaluation ratings (confidence, understanding, actionability, quality score) into `models/feedback_log.jsonl` (gitignored).
 - **Benchmarking Host Environment:** Measured locally on a Windows 11 host equipped with a 12th Gen Intel Core i5-12500H CPU (12 cores, 16 threads) and 8 GB RAM.
 
 ### Served vs. Audit Profile
@@ -281,7 +285,7 @@ Both profiles were empirically validated against the identical 100-applicant fai
 2. **Single Dataset:** Validated exclusively on the Kaggle Home Credit Default Risk dataset; cross-portfolio generalization to other institutional lending regimes is unverified.
 3. **Audit Sample Sizes:** Offline statistical verification was performed on finite test cohorts (100 applicants for combinatorial faithfulness; 30 applicants for multi-$\sigma$ robustness sweeps).
 4. **No Formal Fairness Audit:** Neither demographic parity, equalized odds, nor disparate impact across protected demographic groups have been formally audited.
-5. **Sensitive Attributes as Model Inputs:** `CODE_GENDER` is directly included as an active model feature, posing algorithmic bias considerations in regulated lending environments.
+5. **Sensitive Attributes as Model Inputs (`CODE_GENDER`):** retained as a known limitation; not suitable for real lending; fairness audit is future work.
 6. **Absence of Explanation Ground Truth:** Faithfulness and robustness measure model fidelity and ranking stability against negative controls; they do not represent ground-truth causal mechanisms of human borrower creditworthiness.
 7. **Serialized Serving Lock:** Because `KernelExplainer` sampling relies on shared state, `/explain` requests are serialized by a process-level `threading.Lock()`, resulting in single-request queuing throughput (~2.5 s per explanation on an Intel i5-12500H machine).
 

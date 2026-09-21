@@ -3,7 +3,8 @@
  * Handles form submission, loading states, and result display
  */
 
-document.addEventListener('DOMContentLoaded', function () {
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('prediction-form');
     const loadingOverlay = document.getElementById('loading-overlay');
     const inputSection = document.getElementById('input-section');
@@ -92,6 +93,25 @@ document.addEventListener('DOMContentLoaded', function () {
         const decisionLabel = document.getElementById('decision-label');
         const decisionProb = document.getElementById('decision-prob');
 
+        // Threshold check: must be provided by API (no numeric fallback defaults)
+        if (result.threshold === undefined || result.threshold === null ||
+            result.calibrated_threshold === undefined || result.calibrated_threshold === null) {
+            decisionCard.className = 'card decision-card error';
+            decisionIcon.innerHTML = `
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+            `;
+            decisionLabel.textContent = 'ERROR';
+            decisionProb.innerHTML = `<div class="error-message" style="color: var(--accent-red); font-weight: 600;">Configuration error: threshold missing</div>`;
+            return;
+        }
+
+        const threshold = result.threshold;
+        const calThreshold = result.calibrated_threshold;
+
         if (result.decision === 'High Risk') {
             decisionCard.className = 'card decision-card high-risk';
             decisionIcon.innerHTML = `
@@ -113,7 +133,22 @@ document.addEventListener('DOMContentLoaded', function () {
             decisionLabel.textContent = 'LOW RISK';
         }
 
-        decisionProb.textContent = `Risk Probability: ${result.probability}%`;
+        const rawScore = result.risk_score !== undefined ? result.risk_score : (result.probability / 100);
+        const calProbPct = result.calibrated_default_probability_pct !== undefined
+            ? result.calibrated_default_probability_pct
+            : (result.calibrated_probability !== undefined ? result.calibrated_probability : result.probability);
+
+        const isNearBoundary = Math.abs(rawScore - threshold) < 0.05;
+        let boundaryHtml = '';
+        if (isNearBoundary) {
+            boundaryHtml = `<div class="boundary-note" id="boundary-note">Near decision boundary (|score - ${threshold.toFixed(2)}| &lt; 0.05)</div>`;
+        }
+
+        decisionProb.innerHTML = `
+            <div class="risk-score-display">Risk score ${rawScore.toFixed(4)} (flag threshold ${threshold.toFixed(2)})</div>
+            <div class="calibrated-prob-display">Estimated default probability: ${calProbPct.toFixed(2)}% (Platt calibrated)</div>
+            ${boundaryHtml}
+        `;
 
         // Key drivers
         const driversList = document.getElementById('drivers-list');
@@ -143,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const robustPct = Math.round(robustVal * 100);
 
         document.getElementById('faith-bar').style.width = `${faithPct}%`;
-        document.getElementById('faith-value').textContent = faithVal.toFixed(4);
+        document.getElementById('faith-value').textContent = `${getOrdinalSuffix(faithPct)} percentile`;
         const faithBadge = document.getElementById('faith-badge');
         if (faithBadge) {
             faithBadge.textContent = faithVal >= 0.95 ? 'In top 5% of feature sets' : `Top ${Math.max(1, 100 - faithPct)}%`;
@@ -151,7 +186,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         document.getElementById('robust-bar').style.width = `${robustPct}%`;
-        document.getElementById('robust-value').textContent = robustVal.toFixed(4);
+        document.getElementById('robust-value').textContent = `${robustPct}% of top-3 kept`;
         const robustBadge = document.getElementById('robust-badge');
         if (robustBadge) {
             robustBadge.textContent = `${robustPct}% Match`;
@@ -195,8 +230,8 @@ document.addEventListener('DOMContentLoaded', function () {
             'AMT_CREDIT': 'Loan Amount',
             'AMT_ANNUITY': 'Annual Payment',
             'AMT_GOODS_PRICE': 'Goods Price',
-            'EXT_SOURCE_2': 'Credit Score 2',
-            'EXT_SOURCE_3': 'Credit Score 3',
+            'EXT_SOURCE_2': 'External Score 2',
+            'EXT_SOURCE_3': 'External Score 3',
             'YEARS_BIRTH': 'Age',
             'YEARS_EMPLOYED': 'Employment Years',
             'NAME_CONTRACT_TYPE': 'Contract Type',
@@ -212,7 +247,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Star Rating System
     const ratings = {
-        trust: 0,
+        confidence: 0,
         understanding: 0,
         actionability: 0
     };
@@ -260,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const filledCount = values.filter(v => v > 0).length;
 
         if (filledCount === 0) {
-            document.getElementById('quality-score').textContent = '0.00/5.0';
+            document.getElementById('quality-score').textContent = '—';
             return;
         }
 
@@ -313,11 +348,31 @@ document.addEventListener('DOMContentLoaded', function () {
         // Reset ratings
         Object.keys(ratings).forEach(key => ratings[key] = 0);
         document.querySelectorAll('.star').forEach(s => s.classList.remove('active'));
-        document.querySelectorAll('.rating-value').forEach(el => el.textContent = '0/5');
-        document.getElementById('quality-score').textContent = '0.00/5.0';
+        document.querySelectorAll('.rating-value').forEach(el => el.textContent = '—');
+        document.getElementById('quality-score').textContent = '—';
         document.getElementById('feedback-message').classList.add('hidden');
         const feedbackBtn = document.getElementById('submit-feedback');
         feedbackBtn.disabled = false;
         feedbackBtn.textContent = 'Submit Feedback';
     });
 });
+}
+
+/**
+ * Returns ordinal string representation (e.g. 1st, 2nd, 3rd, 11th, 21st, 82nd, 95th)
+ */
+function getOrdinalSuffix(n) {
+    const v = n % 100;
+    if (v >= 11 && v <= 13) {
+        return `${n}th`;
+    }
+    const last = n % 10;
+    if (last === 1) return `${n}st`;
+    if (last === 2) return `${n}nd`;
+    if (last === 3) return `${n}rd`;
+    return `${n}th`;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { getOrdinalSuffix };
+}

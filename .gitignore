@@ -20,6 +20,10 @@ models/
 *.h5
 *.pkl
 
+# User feedback logs
+models/feedback_log.jsonl
+*.jsonl
+
 # Dataset (download from Kaggle)
 *.csv
 *.zip
