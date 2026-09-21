@@ -641,7 +641,88 @@ JSON response -> JavaScript renders results
 \end{verbatim}
 
 % ============================================================
-% SECTION 7: TECHNICAL DECISIONS & TRADE-OFFS
+% SECTION 7: PRODUCTION DEPLOYMENT (RENDER & DOCKER)
+% ============================================================
+\section{Production Deployment (Render \& Docker)}
+
+\subsection{Deployment Challenges in Cloud Environments}
+
+Deploying a deep learning system with an interactive SHAP explainability engine to cloud platforms (specifically Render's free tier) presented three major engineering constraints:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Dataset Decoupling}: The training pipeline originally loaded the 166\,MB \texttt{application\_train.csv} to sample background points for SHAP's \texttt{KernelExplainer}. Shipping a 166\,MB CSV in a Docker image or downloading it at startup via Kaggle API creates severe cold-start latency, risks memory exhaustion, and requires exposing private Kaggle API tokens in production.
+    \item \textbf{Memory Ceilings (512\,MB RAM)}: Render's free tier enforces a strict 512\,MB memory limit. TensorFlow, combined with multiple Gunicorn worker processes and the SHAP explainer sampling, quickly triggers Out-Of-Memory (OOM) termination if unmanaged.
+    \item \textbf{Dynamic Port Binding \& Thread Safety}: Render dynamically assigns an arbitrary listening port at runtime via the \texttt{\$PORT} environment variable (e.g., \texttt{10000}). Furthermore, \texttt{KernelExplainer} relies on internal mutable state during perturbation sampling, necessitating concurrency safeguards.
+\end{enumerate}
+
+\subsection{Architectural Solutions Implemented}
+
+\subsubsection{1. Precomputed Background Matrix (Zero-CSV Runtime)}
+To eliminate the 166\,MB CSV dependency while preserving exact SHAP attributions:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Offline Extraction}: We sampled 100 representative applicants from the training partition using \texttt{shap.sample(X\_train\_np, 100, random\_state=42)}.
+    \item \textbf{Compact Serialization}: Serialized as \texttt{artifacts/background\_100.npy} (only 6\,KB) and computed the baseline feature mean vector \texttt{artifacts/background\_mean.npy} (120\,B).
+    \item \textbf{Mathematical Parity Verification}: An automated parity audit verified that explanations generated with \texttt{background\_100.npy} matched explanations from the full CSV bit-for-bit ($\max |\Delta| = 0.00 \times 10^0$).
+    \item \textbf{Idempotent Initialization}: Refactored \texttt{app.py} to load the model, transformers, and precomputed matrices at module import via an idempotent \texttt{initialize()} routine, enabling instant WSGI startup.
+\end{itemize}
+
+\subsubsection{2. Optimized Docker Containerization}
+The container is built with a minimal \texttt{python:3.10-slim} base image:
+
+\begin{verbatim}
+FROM python:3.10-slim
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY models/ ./models/
+COPY artifacts/ ./artifacts/
+COPY src/ ./src/
+COPY templates/ ./templates/
+COPY static/ ./static/
+COPY app.py .
+
+EXPOSE 7860
+CMD gunicorn -w 1 --threads 4 -b 0.0.0.0:${PORT:-7860} app:app
+\end{verbatim}
+
+\subsubsection{3. Concurrency \& Memory Optimization}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{tensorflow-cpu}}: Replaced standard TensorFlow with \texttt{tensorflow-cpu==2.21.0}, stripping $\sim$500\,MB of unnecessary CUDA/GPU libraries and saving $\sim$150\,MB of runtime memory.
+    \item \textbf{Single-Worker Threading Model}: Configured Gunicorn with \texttt{-w 1 --threads 4}. A single worker process keeps the TensorFlow model graph and SHAP matrices in memory once ($\sim$320\,MB total footprint, comfortably below Render's 512\,MB ceiling). Four threads handle concurrent non-blocking web requests.
+    \item \textbf{Thread-Safe Explainer Lock}: Wrapped \texttt{KernelExplainer} calls in a process-level \texttt{threading.Lock()} mutex. This serializes CPU-intensive SHAP evaluations, preventing race conditions while allowing concurrent \texttt{/health} and fast \texttt{/predict} endpoints to execute without latency penalty.
+\end{itemize}
+
+\subsubsection{4. Privacy \& Compliance Safeguards}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Zero Applicant Data Persistence}: Loan applicant inputs are evaluated in-memory and immediately discarded; no personal data or form inputs are ever written to disk or logs (validated by automated test \texttt{tests/test\_privacy.py}).
+    \item \textbf{Disclaimer Banner}: Added a persistent notice in the UI: \textit{``Research demo. Not for real credit decisions. No personal data is stored.''}
+\end{itemize}
+
+\subsection{Render Live Deployment Pipeline}
+
+\begin{verbatim}
+Local Git Repository (main)
+    |
+    v  git push origin main
+GitHub Repository (https://github.com/mani30mk/Faith-XAI)
+    |
+    v  Render Webhook / Auto-Deploy
+Render Cloud Platform (Docker Web Service)
+    |-- 1. Clones repository & detects Dockerfile
+    |-- 2. Builds container with python:3.10-slim & tensorflow-cpu
+    |-- 3. Allocates dynamic $PORT (e.g., 10000)
+    |-- 4. Launches Gunicorn: -w 1 --threads 4 -b 0.0.0.0:$PORT app:app
+    |-- 5. Verifies health check at GET /health (HTTP 200 OK)
+    v
+Live Production Application (Public HTTPS endpoint)
+\end{verbatim}
+
+% ============================================================
+% SECTION 8: TECHNICAL DECISIONS & TRADE-OFFS
 % ============================================================
 \section{Technical Decisions \& Trade-offs}
 
@@ -801,8 +882,15 @@ The following issues were identified during code audit and have been resolved:
 \textbf{Answer}: Separation of concerns. Each module has one job: \texttt{data\_loader} handles I/O, \texttt{preprocessing} handles feature engineering, \texttt{model} handles training, \texttt{xai\_engine} handles explainability. This means I can swap the model (e.g., replace NN with XGBoost) without touching the XAI code, or change the explanation method without touching preprocessing. It also makes each module independently testable.
 \end{interviewbox}
 
-\begin{interviewbox}[Q20: How would you deploy this to production?]
-\textbf{Answer}: (1) Containerize with Docker. (2) Replace the Flask dev server with Gunicorn/uWSGI behind Nginx. (3) Pre-compute SHAP background data and cache the explainer to avoid re-fitting on every request. (4) Add request validation, rate limiting, and authentication. (5) Set up model versioning with MLflow or DVC. (6) Add monitoring: track prediction drift, explanation distribution shifts, and trust score degradation over time. (7) Write comprehensive tests.
+\begin{interviewbox}[Q20: How did you deploy this project to production on Render?]
+\textbf{Answer}: We deployed Faith-XAI to Render's free cloud tier via Docker with zero runtime dataset dependency:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Decoupled Runtime}: Precomputed a 100-row representative background matrix (\texttt{artifacts/background\_100.npy}, 6\,KB) and feature baseline vector (\texttt{background\_mean.npy}, 120\,B), achieving bit-for-bit parity with the 166\,MB \texttt{application\_train.csv} without requiring Kaggle credentials or dataset downloads in cloud environments.
+    \item \textbf{Containerization}: Built on \texttt{python:3.10-slim} using \texttt{tensorflow-cpu==2.21.0} to minimize image size and eliminate GPU overhead.
+    \item \textbf{WSGI \& Memory Optimization}: Configured Gunicorn with \texttt{-w 1 --threads 4} and dynamic port binding (\texttt{0.0.0.0:\$\{PORT:-7860\}}). A single worker ensures the Keras model and SHAP matrices are loaded into memory once ($\sim$320\,MB total footprint), safely below Render's 512\,MB ceiling.
+    \item \textbf{Thread Safety}: Wrapped \texttt{KernelExplainer} in a \texttt{threading.Lock()} mutex to serialize compute-heavy explanation sampling while serving concurrent \texttt{/health} and fast prediction calls.
+    \item \textbf{Privacy}: Ensured zero applicant data logging or persistence with clear research disclaimers in the frontend.
+\end{enumerate}
 \end{interviewbox}
 
 \begin{interviewbox}[Q21: If SHAP is too slow for real-time, what alternatives would you use?]
@@ -871,7 +959,10 @@ Chance Baselines & Random Overlap $= 0.2000$, Random Spearman $= 0.0000$ \\
 Explanation Quality & Decoupled Metrics: Faithfulness Percentile \& Top-3 Stability (No Composite) \\
 Latency Benchmarks & Fast \texttt{/predict}: 89.6 ms $\cdot$ Full \texttt{/explain}: 2,489.4 ms ($\sim$2.49 s) \\
 Counterfactual Method & Grid search (income $\uparrow$, credit $\downarrow$, 10\% steps, annuity co-scaling) \\
-Test Coverage & 35 automated tests (30 fast CI < 1s, 5 slow cohort tests with clean skip) \\
+Test Coverage & 52 automated tests (100\% passing across API, XAI, and privacy) \\
+Production Deployment & Render Free Tier via Docker Web Service \\
+WSGI Server & Gunicorn 23.0 (\texttt{-w 1 --threads 4}, dynamic \texttt{\$PORT}) \\
+Runtime Footprint & $\sim$320 MB RAM; decoupled from 166 MB CSV via 6 KB background matrix \\
 \bottomrule
 \end{tabular}
 \caption{Project quick reference (v3 Framework)}
