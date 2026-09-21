@@ -218,6 +218,20 @@ body {
     background: #ffffff;
 }
 
+.form-section.full-width {
+    grid-column: 1 / -1;
+}
+
+.form-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+}
+
+.form-row-3 .form-group {
+    margin-bottom: 0;
+}
+
 .form-section h3 {
     font-size: 0.8rem;
     font-weight: 700;
@@ -1368,6 +1382,11 @@ button.legend-entry:not(.active) {
 @media (max-width: 768px) {
     .form-grid {
         grid-template-columns: 1fr;
+    }
+
+    .form-row-3 {
+        grid-template-columns: 1fr;
+        gap: 16px;
     }
 
     .trust-content {
