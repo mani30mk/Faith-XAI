@@ -2,7 +2,6 @@
 import os
 import shutil
 import pandas as pd
-import kagglehub
 
 def load_data():
     """
@@ -20,6 +19,7 @@ def load_data():
         print("Dataset not found locally. Downloading from KaggleHub...")
         # Using a mirror or the main competition dataset if available via API
         # Fallback to a known mirror for 'home-credit-default-risk' 
+        import kagglehub
         path = kagglehub.dataset_download("msojka/home-credit-default-risk")
         target_path = "/content/loan"
         if not os.path.exists(target_path):

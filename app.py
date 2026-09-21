@@ -15,10 +15,8 @@ from flask import Flask, render_template, request, jsonify
 sys.path.insert(0, os.path.dirname(__file__))
 
 from src.preprocessing import (
-    preprocess_data, get_target_and_features, transform_data, load_preprocessors,
-    FEATURE_NAMES, NUMERICAL_COLS, CATEGORICAL_COLS, preprocess_input
+    load_preprocessors, FEATURE_NAMES, NUMERICAL_COLS, CATEGORICAL_COLS, preprocess_input
 )
-from src.data_loader import load_data
 import threading
 from src.xai_engine import (
     deletion_curve, insertion_curve, compute_sensitivity,
@@ -57,11 +55,15 @@ def calibrate_probability(raw_score):
     return round(cal * 100, 2)
 
 def initialize():
-    """Load model, preprocessors, and setup SHAP explainer without data leakage"""
+    """Load model, preprocessors, and setup SHAP explainer from precomputed background without data leakage"""
     global model, scaler, label_encoders, imputer_num, imputer_cat, explainer, background_mean, calibrator_platt
+    if model is not None and explainer is not None:
+        return
     
-    MODEL_PATH = "./models/black_box_loan_model.keras"
-    PREPROCESSORS_PATH = "./models"
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    MODEL_PATH = os.path.join(BASE_DIR, "models", "black_box_loan_model.keras")
+    PREPROCESSORS_PATH = os.path.join(BASE_DIR, "models")
+    ARTIFACTS_PATH = os.path.join(BASE_DIR, "artifacts")
     
     logger.info("Loading model and preprocessors...")
     
@@ -79,26 +81,20 @@ def initialize():
     # Load model
     model = tf.keras.models.load_model(MODEL_PATH)
     
-    # Setup SHAP explainer
-    logger.info("Setting up SHAP explainer...")
-    df = load_data()
-    df = preprocess_data(df)
-    X_raw, y = get_target_and_features(df)
+    # Setup SHAP explainer from precomputed 100-row background
+    logger.info("Loading SHAP background...")
+    bg_path = os.path.join(ARTIFACTS_PATH, "background_100.npy")
+    mean_path = os.path.join(ARTIFACTS_PATH, "background_mean.npy")
     
-    from sklearn.model_selection import train_test_split
-    X_train_full, _, y_train_full, _ = train_test_split(
-        X_raw, y, test_size=0.2, random_state=42, stratify=y
-    )
-    X_train_raw, _, _, _ = train_test_split(
-        X_train_full, y_train_full, test_size=0.2, random_state=123, stratify=y_train_full
-    )
-    
-    # Transform using saved preprocessors (NO refit to avoid leakage/mismatch)
-    X_train = transform_data(X_train_raw, imputer_num, imputer_cat, label_encoders, scaler)
-    
-    X_train_np = X_train.values.astype(np.float32)
-    background = shap.sample(X_train_np, SHAP_CONFIG.get("background_samples", 100), random_state=42)
-    background_mean = np.mean(X_train_np, axis=0).astype(np.float32)
+    if os.path.exists(bg_path):
+        background = np.load(bg_path).astype(np.float32)
+    else:
+        raise FileNotFoundError(f"Missing required background matrix at {bg_path}")
+        
+    if os.path.exists(mean_path):
+        background_mean = np.load(mean_path).astype(np.float32)
+    else:
+        background_mean = np.mean(background, axis=0).astype(np.float32)
     
     def model_predict(x):
         return model.predict(x, verbose=0).reshape(-1)
@@ -106,6 +102,9 @@ def initialize():
     explainer = shap.KernelExplainer(model_predict, background)
     
     logger.info("Ready to serve predictions!")
+
+# Initialize at import time so gunicorn app:app works immediately
+initialize()
 
 def parse_and_validate_input(data):
     """
@@ -230,7 +229,8 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    feedback_enabled = os.getenv("FEEDBACK_ENABLED", "true").lower() in ("1", "true", "yes")
+    return render_template('index.html', feedback_enabled=feedback_enabled)
 
 @app.route('/health', methods=['GET'])
 def health():
@@ -256,6 +256,9 @@ def predict():
         data = request.json or {}
         user_input = parse_and_validate_input(data)
         mode = request.args.get("mode", data.get("mode", "served"))
+        audit_mode_enabled = os.getenv("AUDIT_MODE_ENABLED", "true").lower() in ("1", "true", "yes")
+        if not audit_mode_enabled and str(mode).lower() == "audit":
+            mode = "served"
         
         # Preprocess
         x = preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_cat)
@@ -305,6 +308,9 @@ def explain():
         data = request.json or {}
         user_input = parse_and_validate_input(data)
         mode = request.args.get("mode", data.get("mode", "served"))
+        audit_mode_enabled = os.getenv("AUDIT_MODE_ENABLED", "true").lower() in ("1", "true", "yes")
+        if not audit_mode_enabled and str(mode).lower() == "audit":
+            mode = "served"
         
         x = preprocess_input(user_input, scaler, label_encoders, imputer_num, imputer_cat)
         prob = float(model.predict(x, verbose=0)[0][0])
@@ -337,6 +343,10 @@ def explain():
 @app.route('/feedback', methods=['POST'])
 def feedback():
     """Handle user feedback submission for explanation quality and persist to file"""
+    feedback_enabled = os.getenv("FEEDBACK_ENABLED", "true").lower() in ("1", "true", "yes")
+    if not feedback_enabled:
+        return jsonify({"success": False, "error": "Feedback collection is disabled in this environment."}), 403
+        
     try:
         data = request.json or {}
         confidence = float(data.get('confidence', data.get('trust', 0)))
@@ -366,9 +376,9 @@ def feedback():
         return jsonify({"success": False, "error": str(e)}), 400
 
 if __name__ == '__main__':
-    initialize()
     debug_mode = os.getenv("FLASK_DEBUG", "0").lower() in ("1", "true")
     host = os.getenv("HOST", "127.0.0.1")
-    app.run(debug=debug_mode, host=host, port=5000)
+    port = int(os.getenv("PORT", "5000"))
+    app.run(debug=debug_mode, host=host, port=port)
 
 

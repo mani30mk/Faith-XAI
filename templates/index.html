@@ -20,6 +20,16 @@
     </div>
 
     <div class="container">
+        <!-- Research Demo Notice Banner -->
+        <div class="demo-banner">
+            <svg class="demo-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>Research demo. Not for real credit decisions. No personal data is stored.</span>
+        </div>
+
         <!-- Header -->
         <header class="header">
             <div class="logo">
@@ -30,9 +40,8 @@
                     </svg>
                 </div>
                 <h1>FAITH-XAI</h1>
-                <span class="logo-badge">ENTERPRISE</span>
             </div>
-            <p class="tagline">Explainable AI & Audit System for Regulated Loan Underwriting</p>
+            <p class="tagline">Explainable AI & Audit System for Loan Risk Prediction</p>
         </header>
 
         <!-- Main Content -->
@@ -307,6 +316,7 @@
                 </div>
 
                 <!-- User Feedback Section -->
+                {% if feedback_enabled is not defined or feedback_enabled %}
                 <div class="card feedback-card">
                     <h3 class="card-heading">
                         <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -366,6 +376,7 @@
                         <span>Feedback successfully recorded.</span>
                     </p>
                 </div>
+                {% endif %}
             </section>
         </main>
 

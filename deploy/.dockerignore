@@ -1,0 +1,33 @@
+# Exclude dataset files
+application_train.csv
+application_train.csv.zip
+*.csv
+*.zip
+
+# Exclude python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Exclude git and environments
+.git/
+.github/
+.gitignore
+venv/
+env/
+.env
+
+# Exclude test and research folders
+tests/
+audit_scratch/
+reports/
+docs/
+deploy/
+space_build/
+
+# Exclude logs and temporary feedback
+*.log
+models/feedback_log.jsonl
+artifacts/baseline_shap_verification.json
+artifacts/shap_cache_*

@@ -14,19 +14,22 @@ env/
 *.swp
 *.swo
 
-# Model artifacts (regenerated on training)
-models/
-*.keras
-*.h5
-*.pkl
-
 # User feedback logs
 models/feedback_log.jsonl
 *.jsonl
 
-# Dataset (download from Kaggle)
+# Dataset (never commit raw dataset)
+application_train.csv
+application_train.csv.zip
 *.csv
 *.zip
+
+# Scratch, build and test caches
+space_build/
+audit_scratch/
+artifacts/baseline/
+artifacts/baseline_shap_verification.json
+artifacts/shap_cache_100.npy
 
 # OS files
 .DS_Store
@@ -37,9 +40,3 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
-
-application_train.csv
-artifacts/background_100.npy
-artifacts/background_mean.npy
-artifacts/shap_cache_100.npy
-private_artifacts/
