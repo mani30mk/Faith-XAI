@@ -37,3 +37,9 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+application_train.csv
+artifacts/background_100.npy
+artifacts/background_mean.npy
+artifacts/shap_cache_100.npy
+private_artifacts/
