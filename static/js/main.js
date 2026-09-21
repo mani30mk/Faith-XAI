@@ -196,22 +196,49 @@ if (typeof document !== 'undefined') {
         const actionContent = document.getElementById('action-content');
         actionContent.innerHTML = '';
 
+        const cfRanges = result.counterfactual_ranges || {};
+        const maxInc = cfRanges.max_income_increase !== undefined ? Math.round(cfRanges.max_income_increase * 100) : null;
+        const maxDec = cfRanges.max_credit_decrease !== undefined ? Math.round(cfRanges.max_credit_decrease * 100) : null;
+
         if (result.counterfactuals && result.counterfactuals.length > 0) {
             result.counterfactuals.forEach(cf => {
+                const isNoChanges = cf.toLowerCase().includes("no simple changes found");
                 const p = document.createElement('div');
-                p.className = 'action-item highlight';
-                p.innerHTML = `
-                    <svg class="action-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    <span>${cf}</span>
-                `;
+                if (isNoChanges) {
+                    p.className = 'action-item amber';
+                    const baseText = cf.replace(/\.?\s*$/, '');
+                    const testedText = (maxInc !== null && maxDec !== null && !baseText.includes("tested"))
+                        ? `${baseText} (tested up to +${maxInc}% income, down to -${maxDec}% loan amount).`
+                        : `${baseText}.`;
+                    p.innerHTML = `
+                        <svg class="action-icon amber-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        <span>${testedText}</span>
+                    `;
+                } else {
+                    p.className = 'action-item highlight';
+                    p.innerHTML = `
+                        <svg class="action-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        <span>${cf}</span>
+                    `;
+                }
                 actionContent.appendChild(p);
             });
         } else {
             const p = document.createElement('div');
-            p.className = 'action-item';
-            p.textContent = result.decision === 'Low Risk'
-                ? 'No corrective actions required (Application meets Low Risk underwriting criteria).'
-                : 'No viable feature modifications identified within acceptable thresholds to reverse decision.';
+            if (result.decision === 'Low Risk') {
+                p.className = 'action-item';
+                p.textContent = 'No corrective actions required (Application meets Low Risk underwriting criteria).';
+            } else {
+                p.className = 'action-item amber';
+                const baseText = 'No simple changes found to reverse the decision';
+                const testedText = (maxInc !== null && maxDec !== null)
+                    ? `${baseText} (tested up to +${maxInc}% income, down to -${maxDec}% loan amount).`
+                    : `${baseText}.`;
+                p.innerHTML = `
+                    <svg class="action-icon amber-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span>${testedText}</span>
+                `;
+            }
             actionContent.appendChild(p);
         }
 

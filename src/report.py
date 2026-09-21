@@ -1,13 +1,69 @@
 
 import numpy as np
 
-def generate_text_explanation(df):
+FEATURE_DISPLAY_NAMES = {
+    "AMT_INCOME_TOTAL": "Income",
+    "AMT_CREDIT": "Loan Amount",
+    "AMT_ANNUITY": "Annual Payment",
+    "AMT_GOODS_PRICE": "Goods Price",
+    "EXT_SOURCE_2": "External Score 2",
+    "EXT_SOURCE_3": "External Score 3",
+    "YEARS_BIRTH": "Age",
+    "DAYS_BIRTH": "Age",
+    "YEARS_EMPLOYED": "Employment Years",
+    "DAYS_EMPLOYED": "Employment Years",
+    "NAME_CONTRACT_TYPE": "Contract Type",
+    "CODE_GENDER": "Gender",
+    "FLAG_OWN_CAR": "Owns Car",
+    "FLAG_OWN_REALTY": "Owns Property",
+    "NAME_EDUCATION_TYPE": "Education",
+    "NAME_INCOME_TYPE": "Income Type",
+    "NAME_FAMILY_STATUS": "Family Status"
+}
+
+def format_feature_value(feature, val):
+    if val is None:
+        return ""
+    if feature in ("DAYS_BIRTH", "YEARS_BIRTH"):
+        age = abs(val) // 365 if abs(val) > 150 else val
+        return f"{int(age)}"
+    if feature in ("DAYS_EMPLOYED", "YEARS_EMPLOYED"):
+        yrs = abs(val) / 365 if abs(val) > 100 else val
+        return f"{yrs:.1f}" if isinstance(yrs, float) else f"{yrs}"
+    if feature in ("EXT_SOURCE_2", "EXT_SOURCE_3"):
+        return f"{float(val):.2f}"
+    if feature in ("AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY", "AMT_GOODS_PRICE"):
+        return f"{float(val):,.0f}"
+    return str(val)
+
+def generate_text_explanation(df, user_input=None):
     explanations = []
+    alt_map = {
+        "YEARS_BIRTH": "DAYS_BIRTH",
+        "DAYS_BIRTH": "YEARS_BIRTH",
+        "YEARS_EMPLOYED": "DAYS_EMPLOYED",
+        "DAYS_EMPLOYED": "YEARS_EMPLOYED"
+    }
     for _, row in df.head(3).iterrows():
         feature = row["feature"]
-        value = row["shap_value"]
-        if value < -0.1: explanations.append(f"{feature} reduces default risk.")
-        elif value > 0.1: explanations.append(f"{feature} increases default risk.")
+        display_name = FEATURE_DISPLAY_NAMES.get(feature, feature)
+        shap_val = row["shap_value"]
+        
+        val_str = ""
+        if user_input and feature in user_input:
+            val_str = f" ({format_feature_value(feature, user_input[feature])})"
+        elif user_input:
+            alt = alt_map.get(feature)
+            if alt and alt in user_input:
+                val_str = f" ({format_feature_value(feature, user_input[alt])})"
+        
+        if shap_val > 0:
+            explanations.append(f"{display_name}{val_str} raises the risk score by {abs(shap_val):.2f}.")
+        elif shap_val < 0:
+            explanations.append(f"{display_name}{val_str} lowers the risk score by {abs(shap_val):.2f}.")
+        else:
+            explanations.append(f"{display_name}{val_str} has no impact on the risk score.")
+            
     return explanations
 
 def generate_audit_report(

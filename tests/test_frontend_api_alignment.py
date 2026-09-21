@@ -217,3 +217,105 @@ def test_feedback_endpoint_confidence(client):
     data = res.get_json()
     assert data["success"] is True
     assert data["quality_score"] == 4.0
+
+
+def test_calibrator_on_raw_051_and_08966_matches_predict(client):
+    """
+    Calls calibrator on raw 0.51 and 0.8966 through the same function app.py uses,
+    and asserts they match the values returned by /predict.
+    """
+    from unittest.mock import patch
+    import app as app_module
+    from app import calibrate_probability
+
+    cal_051 = calibrate_probability(0.51)
+    cal_08966 = calibrate_probability(0.8966)
+
+    # 0.51 gives 8.87%, 0.8966 gives 42.44%
+    assert cal_051 == 8.87
+    assert cal_08966 == 42.44
+
+    valid_payload = {
+        "contract_type": "Cash loans",
+        "gender": "M",
+        "own_car": "N",
+        "own_realty": "Y",
+        "education": "Higher education",
+        "income_type": "Working",
+        "family_status": "Married",
+        "income": 100000,
+        "credit": 500000,
+        "annuity": 25000,
+        "goods_price": 450000,
+        "age": 35,
+        "years_employed": 5,
+        "ext_source_2": 0.5,
+        "ext_source_3": 0.5,
+        "include_explanation": False
+    }
+
+    # Verify when model predicts raw 0.51, /predict returns cal_051 (8.87%)
+    with patch.object(app_module.model, "predict", return_value=np.array([[0.51]], dtype=np.float32)):
+        res = client.post('/predict', json=valid_payload)
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["risk_score"] == 0.51
+        assert data["calibrated_default_probability_pct"] == cal_051
+
+    # Verify when model predicts raw 0.8966, /predict returns cal_08966 (42.44%)
+    with patch.object(app_module.model, "predict", return_value=np.array([[0.8966]], dtype=np.float32)):
+        res = client.post('/predict', json=valid_payload)
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["risk_score"] == 0.8966
+        assert data["calibrated_default_probability_pct"] == cal_08966
+
+
+def test_model_explanation_text_format():
+    """Verify generate_text_explanation includes display names, input values, and signed SHAP values."""
+    import pandas as pd
+    from src.report import generate_text_explanation
+
+    df = pd.DataFrame([
+        {"feature": "EXT_SOURCE_3", "shap_value": 0.22, "abs": 0.22},
+        {"feature": "AMT_INCOME_TOTAL", "shap_value": -0.15, "abs": 0.15},
+    ])
+    user_input = {
+        "EXT_SOURCE_3": 0.10,
+        "AMT_INCOME_TOTAL": 100000
+    }
+
+    texts = generate_text_explanation(df, user_input=user_input)
+    assert len(texts) == 2
+    assert texts[0] == "External Score 3 (0.10) raises the risk score by 0.22."
+    assert texts[1] == "Income (100,000) lowers the risk score by 0.15."
+
+
+def test_counterfactual_ranges_in_response(client):
+    """Verify that /predict returns counterfactual_ranges from CF_CONFIG."""
+    from src.config import CF_CONFIG
+    valid_payload = {
+        "contract_type": "Cash loans",
+        "gender": "M",
+        "own_car": "N",
+        "own_realty": "Y",
+        "education": "Higher education",
+        "income_type": "Working",
+        "family_status": "Married",
+        "income": 100000,
+        "credit": 500000,
+        "annuity": 25000,
+        "goods_price": 450000,
+        "age": 35,
+        "years_employed": 5,
+        "ext_source_2": 0.5,
+        "ext_source_3": 0.5,
+        "include_explanation": False
+    }
+    res = client.post('/predict', json=valid_payload)
+    assert res.status_code == 200
+    data = res.get_json()
+    assert "counterfactual_ranges" in data
+    assert data["counterfactual_ranges"] == CF_CONFIG
+
+

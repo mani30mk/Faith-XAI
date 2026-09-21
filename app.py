@@ -28,7 +28,7 @@ from src.xai_engine import (
 from src.report import generate_text_explanation, generate_audit_report
 from src.config import (
     DECISION_THRESHOLD, SCORE_THRESHOLD, CALIBRATED_THRESHOLD,
-    SHAP_CONFIG, METRIC_VERSION, logger
+    SHAP_CONFIG, CF_CONFIG, METRIC_VERSION, logger
 )
 
 app = Flask(__name__)
@@ -43,6 +43,18 @@ imputer_cat = None
 explainer = None
 background_mean = None
 calibrator_platt = None
+
+def calibrate_probability(raw_score):
+    """
+    Calibrates a raw model risk score to default probability percentage using Platt scaling.
+    Returns float percentage rounded to 2 decimal places (e.g. 8.87 for 8.87%).
+    """
+    global calibrator_platt
+    if calibrator_platt is not None:
+        cal = float(calibrator_platt.predict_proba(np.array([[raw_score]]))[:, 1][0])
+    else:
+        cal = raw_score
+    return round(cal * 100, 2)
 
 def initialize():
     """Load model, preprocessors, and setup SHAP explainer without data leakage"""
@@ -212,7 +224,8 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
         "faithfulness": round(faithfulness_pct, 4),
         "robustness": round(top3_stability, 4),
         "counterfactuals": counterfactuals if counterfactuals else [],
-        "text_explanation": generate_text_explanation(explanation_df)
+        "counterfactual_ranges": CF_CONFIG,
+        "text_explanation": generate_text_explanation(explanation_df, user_input=user_input)
     }
 
 @app.route('/')
@@ -251,8 +264,7 @@ def predict():
         prob = float(model.predict(x, verbose=0)[0][0])
         decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
-        cal_prob = float(calibrator_platt.predict_proba(np.array([[prob]]))[:, 1][0]) if calibrator_platt is not None else prob
-        cal_prob_pct = round(cal_prob * 100, 2)
+        cal_prob_pct = calibrate_probability(prob)
         
         response = {
             "success": True,
@@ -262,7 +274,8 @@ def predict():
             "calibrated_default_probability_pct": cal_prob_pct,
             "threshold": DECISION_THRESHOLD,
             "calibrated_threshold": CALIBRATED_THRESHOLD,
-            "calibrated_threshold_pct": round(CALIBRATED_THRESHOLD * 100, 2)
+            "calibrated_threshold_pct": round(CALIBRATED_THRESHOLD * 100, 2),
+            "counterfactual_ranges": CF_CONFIG
         }
         
         # Check if full explanation requested (default True for compatibility)
@@ -297,8 +310,7 @@ def explain():
         prob = float(model.predict(x, verbose=0)[0][0])
         decision = "High Risk" if prob >= DECISION_THRESHOLD else "Low Risk"
         
-        cal_prob = float(calibrator_platt.predict_proba(np.array([[prob]]))[:, 1][0]) if calibrator_platt is not None else prob
-        cal_prob_pct = round(cal_prob * 100, 2)
+        cal_prob_pct = calibrate_probability(prob)
         
         exp_results = run_explanation_pipeline(user_input, x, prob, decision, DECISION_THRESHOLD, mode=mode)
         
@@ -311,6 +323,7 @@ def explain():
             "threshold": DECISION_THRESHOLD,
             "calibrated_threshold": CALIBRATED_THRESHOLD,
             "calibrated_threshold_pct": round(CALIBRATED_THRESHOLD * 100, 2),
+            "counterfactual_ranges": CF_CONFIG,
             **exp_results
         }
         return jsonify(result)
