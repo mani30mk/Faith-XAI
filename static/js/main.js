@@ -254,27 +254,6 @@ if (typeof document !== 'undefined') {
         }
     }
 
-    function formatFeatureName(name) {
-        const mapping = {
-            'AMT_INCOME_TOTAL': 'Income',
-            'AMT_CREDIT': 'Loan Amount',
-            'AMT_ANNUITY': 'Annual Payment',
-            'AMT_GOODS_PRICE': 'Goods Price',
-            'EXT_SOURCE_2': 'External Score 2',
-            'EXT_SOURCE_3': 'External Score 3',
-            'YEARS_BIRTH': 'Age',
-            'YEARS_EMPLOYED': 'Employment Years',
-            'NAME_CONTRACT_TYPE': 'Contract Type',
-            'CODE_GENDER': 'Gender',
-            'FLAG_OWN_CAR': 'Owns Car',
-            'FLAG_OWN_REALTY': 'Owns Property',
-            'NAME_EDUCATION_TYPE': 'Education',
-            'NAME_INCOME_TYPE': 'Income Type',
-            'NAME_FAMILY_STATUS': 'Family Status'
-        };
-        return mapping[name] || name;
-    }
-
     // Star Rating System
     const ratings = {
         confidence: 0,
@@ -389,8 +368,29 @@ if (typeof document !== 'undefined') {
 }
 
 /**
- * Renders the interactive Feature Deletion AUC Curve
+ * Formats internal feature keys to human-readable labels
  */
+function formatFeatureName(name) {
+    const mapping = {
+        'AMT_INCOME_TOTAL': 'Income',
+        'AMT_CREDIT': 'Loan Amount',
+        'AMT_ANNUITY': 'Annual Payment',
+        'AMT_GOODS_PRICE': 'Goods Price',
+        'EXT_SOURCE_2': 'External Score 2',
+        'EXT_SOURCE_3': 'External Score 3',
+        'YEARS_BIRTH': 'Age',
+        'YEARS_EMPLOYED': 'Employment Years',
+        'NAME_CONTRACT_TYPE': 'Contract Type',
+        'CODE_GENDER': 'Gender',
+        'FLAG_OWN_CAR': 'Owns Car',
+        'FLAG_OWN_REALTY': 'Owns Property',
+        'NAME_EDUCATION_TYPE': 'Education',
+        'NAME_INCOME_TYPE': 'Income Type',
+        'NAME_FAMILY_STATUS': 'Family Status'
+    };
+    return mapping[name] || name;
+}
+
 /**
  * Renders the interactive Feature Deletion AUC Curve with crosshair, scrubber, and series toggles
  */
@@ -723,5 +723,5 @@ function getOrdinalSuffix(n) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { getOrdinalSuffix };
+    module.exports = { getOrdinalSuffix, formatFeatureName };
 }
