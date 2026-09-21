@@ -291,6 +291,55 @@
                                     <span id="robust-value" class="quality-score">—</span>
                                 </div>
                             </div>
+
+                            <!-- Feature Deletion Curve (Faithfulness Trajectory) -->
+                            <div class="deletion-curve-section">
+                                <div class="deletion-curve-header">
+                                    <div>
+                                        <span class="quality-title deletion-curve-title">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                                            Feature Deletion AUC Curve
+                                        </span>
+                                        <span class="quality-subtext deletion-curve-subtext">Ablating features progressively in order of SHAP importance vs. random baseline</span>
+                                    </div>
+                                    <div class="auc-badges-group">
+                                        <div class="auc-badge shap-auc">
+                                            <span class="auc-badge-label">SHAP AUC</span>
+                                            <span id="auc-del-val" class="auc-badge-val">—</span>
+                                        </div>
+                                        <div class="auc-badge rand-auc">
+                                            <span class="auc-badge-label">Random AUC</span>
+                                            <span id="auc-rand-val" class="auc-badge-val">—</span>
+                                        </div>
+                                        <div class="auc-badge diff-auc" id="auc-diff-badge" title="Negative delta indicates SHAP drops risk faster than random, proving faithfulness">
+                                            <span class="auc-badge-label">&Delta; AUC</span>
+                                            <span id="auc-diff-val" class="auc-badge-val">—</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Interactive SVG Chart Container -->
+                                <div class="chart-wrapper">
+                                    <svg id="deletion-curve-svg" viewBox="0 0 540 240" class="deletion-svg" preserveAspectRatio="xMidYMid meet"></svg>
+                                    <div id="chart-tooltip" class="chart-tooltip"></div>
+                                </div>
+
+                                <!-- Chart Legend -->
+                                <div class="chart-legend">
+                                    <div class="legend-entry">
+                                        <span class="legend-line shap-line"></span>
+                                        <span>SHAP-Ordered Deletion (Faster drop = High Faithfulness)</span>
+                                    </div>
+                                    <div class="legend-entry">
+                                        <span class="legend-line rand-line"></span>
+                                        <span>Random Baseline Deletion</span>
+                                    </div>
+                                    <div class="legend-entry">
+                                        <span class="legend-line thresh-line"></span>
+                                        <span>Flag Threshold (&tau;* = 0.51)</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

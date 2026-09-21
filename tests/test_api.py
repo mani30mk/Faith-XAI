@@ -88,6 +88,48 @@ def test_predict_and_explain_happy_path(client):
     assert "top3_stability_sigma_010" in data_exp
     assert "faithfulness" in data_exp
     assert "robustness" in data_exp
+    assert "deletion_curve" in data_exp
+    assert len(data_exp["deletion_curve"]) == 16
+    assert "random_deletion_curve" in data_exp
+    assert len(data_exp["random_deletion_curve"]) == 16
+    assert "auc_deletion" in data_exp
+    assert "auc_random" in data_exp
+    assert 0.0 <= data_exp["auc_deletion"] <= 1.0
+    assert 0.0 <= data_exp["auc_random"] <= 1.0
+    assert "deletion_features_ordered" in data_exp
+    assert len(data_exp["deletion_features_ordered"]) == 15
+
+def test_deletion_curve_properties(client):
+    """Verify that deletion curve starts at the initial prediction score and stays within [0, 1]."""
+    payload = {
+        "income": 150000,
+        "credit": 400000,
+        "annuity": 20000,
+        "goods_price": 380000,
+        "age": 32,
+        "years_employed": 6,
+        "ext_source_2": 0.6,
+        "ext_source_3": 0.5
+    }
+    res = client.post('/predict', json=payload)
+    assert res.status_code == 200
+    data = res.get_json()
+    del_curve = data["deletion_curve"]
+    rand_curve = data["random_deletion_curve"]
+
+    # Trajectory length is 16 (step 0 = initial, steps 1..15 = feature removals)
+    assert len(del_curve) == 16
+    assert len(rand_curve) == 16
+
+    # First point should match the raw prediction score
+    assert abs(del_curve[0] - data["risk_score"]) < 1e-3
+    assert abs(rand_curve[0] - data["risk_score"]) < 1e-3
+
+    # All points should be bounded probabilities in [0, 1]
+    for s in del_curve:
+        assert 0.0 <= s <= 1.0
+    for s in rand_curve:
+        assert 0.0 <= s <= 1.0
 
 def test_explainer_reproducibility(client):
     # Two calls on the same input must return identical SHAP feature rankings (Phase 2.4)

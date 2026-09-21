@@ -934,6 +934,205 @@ body {
     font-size: 0.85rem;
 }
 
+/* ============================================================
+   Feature Deletion AUC Curve Styles
+   ============================================================ */
+.deletion-curve-section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+}
+
+.deletion-curve-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.deletion-curve-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.deletion-curve-subtext {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    display: block;
+    margin-top: 3px;
+}
+
+.auc-badges-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.auc-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-sm);
+}
+
+.auc-badge-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.auc-badge-val {
+    font-size: 0.85rem;
+    font-weight: 800;
+    font-family: monospace;
+    color: var(--text-primary);
+}
+
+.auc-badge.shap-auc {
+    background: rgba(99, 102, 241, 0.08);
+    border-color: rgba(99, 102, 241, 0.25);
+}
+
+.auc-badge.shap-auc .auc-badge-val {
+    color: #6366f1;
+}
+
+.auc-badge.rand-auc {
+    background: rgba(148, 163, 184, 0.08);
+    border-color: rgba(148, 163, 184, 0.25);
+}
+
+.auc-badge.rand-auc .auc-badge-val {
+    color: #64748b;
+}
+
+.auc-badge.diff-auc.pass {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.3);
+}
+
+.auc-badge.diff-auc.pass .auc-badge-val {
+    color: var(--accent-green-hover);
+}
+
+.auc-badge.diff-auc.neutral {
+    background: rgba(245, 158, 11, 0.08);
+    border-color: rgba(245, 158, 11, 0.3);
+}
+
+.auc-badge.diff-auc.neutral .auc-badge-val {
+    color: #f59e0b;
+}
+
+.chart-wrapper {
+    position: relative;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.deletion-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.curve-point {
+    cursor: pointer;
+    transition: r 0.15s ease, filter 0.15s ease;
+}
+
+.chart-tooltip {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    background: #0f172a;
+    color: #ffffff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    pointer-events: none;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    z-index: 20;
+    white-space: nowrap;
+}
+
+.tooltip-title {
+    font-weight: 700;
+    color: #818cf8;
+    margin-bottom: 3px;
+}
+
+.tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: #cbd5e1;
+    font-size: 0.74rem;
+}
+
+.tooltip-row b.down {
+    color: #34d399;
+}
+
+.tooltip-row b.up {
+    color: #f87171;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-top: 10px;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.legend-entry {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend-line {
+    display: inline-block;
+    width: 20px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.legend-line.shap-line {
+    background: #818cf8;
+}
+
+.legend-line.rand-line {
+    background: #94a3b8;
+    height: 2px;
+    border-top: 2px dashed #94a3b8;
+}
+
+.legend-line.thresh-line {
+    background: #f59e0b;
+    height: 2px;
+    border-top: 2px dashed #f59e0b;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .form-grid {

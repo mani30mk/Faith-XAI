@@ -207,6 +207,25 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
             imputer_num, imputer_cat, threshold=threshold
         )
     
+    # Feature Deletion Trajectory (SHAP-ordered progressive ablation)
+    ordered_features = explanation_df["feature"].tolist()
+    ordered_indices = [FEATURE_NAMES.index(f) for f in ordered_features]
+    
+    X_del = np.repeat(x, 16, axis=0)
+    for step_i, feat_idx in enumerate(ordered_indices, start=1):
+        X_del[step_i:, feat_idx] = background_mean[feat_idx]
+    del_scores = model.predict(X_del, verbose=0).reshape(-1)
+    auc_deletion = float(np.trapz(del_scores, np.linspace(0, 1, 16)))
+
+    # Random Baseline Deletion Trajectory (deterministic seed for reproducibility)
+    rng = np.random.RandomState(42)
+    rand_indices = rng.permutation(len(FEATURE_NAMES))
+    X_rand = np.repeat(x, 16, axis=0)
+    for step_i, feat_idx in enumerate(rand_indices, start=1):
+        X_rand[step_i:, feat_idx] = background_mean[feat_idx]
+    rand_scores = model.predict(X_rand, verbose=0).reshape(-1)
+    auc_random = float(np.trapz(rand_scores, np.linspace(0, 1, 16)))
+
     top_features = []
     for _, row in explanation_df.head(5).iterrows():
         top_features.append({
@@ -222,6 +241,11 @@ def run_explanation_pipeline(user_input, x, prob, decision, threshold=DECISION_T
         "top3_stability_sigma_010": round(top3_stability, 4),
         "faithfulness": round(faithfulness_pct, 4),
         "robustness": round(top3_stability, 4),
+        "deletion_curve": [round(float(s), 4) for s in del_scores],
+        "random_deletion_curve": [round(float(s), 4) for s in rand_scores],
+        "auc_deletion": round(auc_deletion, 4),
+        "auc_random": round(auc_random, 4),
+        "deletion_features_ordered": ordered_features,
         "counterfactuals": counterfactuals if counterfactuals else [],
         "counterfactual_ranges": CF_CONFIG,
         "text_explanation": generate_text_explanation(explanation_df, user_input=user_input)

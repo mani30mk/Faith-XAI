@@ -192,6 +192,9 @@ if (typeof document !== 'undefined') {
             robustBadge.textContent = `${robustPct}% Match`;
         }
 
+        // Feature Deletion AUC Curve
+        renderDeletionCurve(result);
+
         // Actionability
         const actionContent = document.getElementById('action-content');
         actionContent.innerHTML = '';
@@ -383,6 +386,167 @@ if (typeof document !== 'undefined') {
         feedbackBtn.textContent = 'Submit Feedback';
     });
 });
+}
+
+/**
+ * Renders the interactive Feature Deletion AUC Curve
+ */
+function renderDeletionCurve(result) {
+    const svg = document.getElementById('deletion-curve-svg');
+    const tooltip = document.getElementById('chart-tooltip');
+    if (!svg) return;
+
+    const delScores = result.deletion_curve || [];
+    const randScores = result.random_deletion_curve || [];
+    const aucDel = result.auc_deletion !== undefined ? result.auc_deletion : 0;
+    const aucRand = result.auc_random !== undefined ? result.auc_random : 0;
+    const orderedFeatures = result.deletion_features_ordered || [];
+    const threshold = result.threshold !== undefined ? result.threshold : (result.flag_threshold !== undefined ? result.flag_threshold : null);
+
+    // Update Badges
+    const aucDelEl = document.getElementById('auc-del-val');
+    const aucRandEl = document.getElementById('auc-rand-val');
+    const aucDiffEl = document.getElementById('auc-diff-val');
+    const diffBadge = document.getElementById('auc-diff-badge');
+
+    if (aucDelEl) aucDelEl.textContent = aucDel.toFixed(4);
+    if (aucRandEl) aucRandEl.textContent = aucRand.toFixed(4);
+    
+    const diff = aucDel - aucRand;
+    if (aucDiffEl) {
+        aucDiffEl.textContent = (diff > 0 ? '+' : '') + diff.toFixed(4);
+    }
+    if (diffBadge) {
+        diffBadge.className = `auc-badge diff-auc ${diff < 0 ? 'pass' : 'neutral'}`;
+    }
+
+    if (!delScores.length) {
+        svg.innerHTML = '<text x="270" y="120" text-anchor="middle" fill="#94a3b8" font-size="13">No deletion curve data available</text>';
+        return;
+    }
+
+    const width = 540;
+    const height = 240;
+    const padLeft = 45;
+    const padRight = 20;
+    const padTop = 20;
+    const padBottom = 35;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const xScale = (i) => padLeft + (i / 15) * plotW;
+    const yScale = (val) => padTop + (1.0 - Math.max(0, Math.min(1, val))) * plotH;
+
+    let svgContent = `
+        <defs>
+            <linearGradient id="delGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#818cf8" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="#818cf8" stop-opacity="0.0" />
+            </linearGradient>
+        </defs>
+    `;
+
+    // Gridlines & Y-Axis Ticks
+    const yTicks = [0.0, 0.25, 0.50, 0.75, 1.0];
+    yTicks.forEach(tick => {
+        const y = yScale(tick);
+        svgContent += `
+            <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
+            <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10" font-family="monospace">${tick.toFixed(2)}</text>
+        `;
+    });
+
+    // X-Axis Ticks (0, 3, 6, 9, 12, 15)
+    const xTicks = [0, 3, 6, 9, 12, 15];
+    xTicks.forEach(step => {
+        const x = xScale(step);
+        svgContent += `
+            <line x1="${x}" y1="${height - padBottom}" x2="${x}" y2="${height - padBottom + 4}" stroke="#64748b" stroke-width="1" />
+            <text x="${x}" y="${height - padBottom + 16}" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">${step}</text>
+        `;
+    });
+
+    // Axis Labels
+    svgContent += `
+        <text x="${padLeft + plotW / 2}" y="${height - 4}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="500">Features Removed (SHAP Importance Order)</text>
+        <text x="14" y="${padTop + plotH / 2}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="500" transform="rotate(-90 14 ${padTop + plotH / 2})">Risk Score</text>
+    `;
+
+    // Threshold Line (flag threshold)
+    if (threshold !== null) {
+        const threshY = yScale(threshold);
+        svgContent += `
+            <line x1="${padLeft}" y1="${threshY}" x2="${width - padRight}" y2="${threshY}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.85" />
+        `;
+    }
+
+    // Random Baseline Path
+    if (randScores.length === 16) {
+        const randPathD = randScores.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(s).toFixed(1)}`).join(' ');
+        svgContent += `
+            <path d="${randPathD}" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4,4" opacity="0.65" />
+        `;
+    }
+
+    // SHAP Deletion Area Fill & Path
+    if (delScores.length === 16) {
+        const areaD = `${delScores.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(s).toFixed(1)}`).join(' ')} L ${xScale(15).toFixed(1)} ${yScale(0).toFixed(1)} L ${xScale(0).toFixed(1)} ${yScale(0).toFixed(1)} Z`;
+        const lineD = delScores.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(s).toFixed(1)}`).join(' ');
+
+        svgContent += `
+            <path d="${areaD}" fill="url(#delGradient)" />
+            <path d="${lineD}" fill="none" stroke="#818cf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        `;
+
+        // Interactive Points
+        delScores.forEach((score, i) => {
+            const cx = xScale(i);
+            const cy = yScale(score);
+            const featName = i === 0 ? "Initial (No features removed)" : (orderedFeatures[i - 1] || `Feature #${i}`);
+            const delta = score - delScores[0];
+            const deltaStr = (delta > 0 ? '+' : '') + delta.toFixed(4);
+
+            svgContent += `
+                <circle class="curve-point" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" 
+                        fill="#818cf8" stroke="#0f172a" stroke-width="2"
+                        data-step="${i}" data-score="${score.toFixed(4)}" 
+                        data-feature="${featName}" data-delta="${deltaStr}" />
+            `;
+        });
+    }
+
+    svg.innerHTML = svgContent;
+
+    // Attach Tooltip Listeners to Points
+    svg.querySelectorAll('.curve-point').forEach(pt => {
+        pt.addEventListener('mouseenter', (e) => {
+            const step = e.target.getAttribute('data-step');
+            const score = e.target.getAttribute('data-score');
+            const feat = e.target.getAttribute('data-feature');
+            const delta = e.target.getAttribute('data-delta');
+
+            const rect = svg.getBoundingClientRect();
+            const ptX = (parseFloat(e.target.getAttribute('cx')) / width) * rect.width;
+            const ptY = (parseFloat(e.target.getAttribute('cy')) / height) * rect.height;
+
+            tooltip.innerHTML = `
+                <div class="tooltip-title">Step ${step}: ${formatFeatureName(feat)}</div>
+                <div class="tooltip-row"><span>Risk Score:</span> <b>${score}</b></div>
+                <div class="tooltip-row"><span>&Delta; from start:</span> <b class="${parseFloat(delta) <= 0 ? 'down' : 'up'}">${delta}</b></div>
+            `;
+            tooltip.style.display = 'block';
+            tooltip.style.left = `${ptX}px`;
+            tooltip.style.top = `${ptY - 55}px`;
+            e.target.setAttribute('r', '7');
+            e.target.style.filter = 'drop-shadow(0 0 6px rgba(129, 140, 248, 0.8))';
+        });
+
+        pt.addEventListener('mouseleave', (e) => {
+            tooltip.style.display = 'none';
+            e.target.setAttribute('r', '4.5');
+            e.target.style.filter = 'none';
+        });
+    });
 }
 
 /**
