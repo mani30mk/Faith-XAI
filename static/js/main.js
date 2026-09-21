@@ -391,6 +391,9 @@ if (typeof document !== 'undefined') {
 /**
  * Renders the interactive Feature Deletion AUC Curve
  */
+/**
+ * Renders the interactive Feature Deletion AUC Curve with crosshair, scrubber, and series toggles
+ */
 function renderDeletionCurve(result) {
     const svg = document.getElementById('deletion-curve-svg');
     const tooltip = document.getElementById('chart-tooltip');
@@ -402,6 +405,7 @@ function renderDeletionCurve(result) {
     const aucRand = result.auc_random !== undefined ? result.auc_random : 0;
     const orderedFeatures = result.deletion_features_ordered || [];
     const threshold = result.threshold !== undefined ? result.threshold : (result.flag_threshold !== undefined ? result.flag_threshold : null);
+    const isHighRisk = result.decision === 'High Risk';
 
     // Update Badges
     const aucDelEl = document.getElementById('auc-del-val');
@@ -420,13 +424,27 @@ function renderDeletionCurve(result) {
         diffBadge.className = `auc-badge diff-auc ${diff < 0 ? 'pass' : 'neutral'}`;
     }
 
+    // Dynamic Context-Aware Subtitle & Legend Labels
+    const subtextEl = document.getElementById('trajectory-subtext');
+    const legendShapLabel = document.getElementById('legend-shap-label');
+    if (subtextEl) {
+        subtextEl.textContent = isHighRisk
+            ? "High Risk: Removing risk drivers causes the prediction score to drop toward baseline."
+            : "Low Risk: Removing protective features (e.g. Higher Education) causes the score to rise toward baseline.";
+    }
+    if (legendShapLabel) {
+        legendShapLabel.textContent = isHighRisk
+            ? "SHAP Deletion (Score drops away from high risk)"
+            : "SHAP Deletion (Score rises as protective features are removed)";
+    }
+
     if (!delScores.length) {
-        svg.innerHTML = '<text x="270" y="120" text-anchor="middle" fill="#94a3b8" font-size="13">No deletion curve data available</text>';
+        svg.innerHTML = '<text x="270" y="110" text-anchor="middle" fill="#94a3b8" font-size="13">No deletion curve data available</text>';
         return;
     }
 
     const width = 540;
-    const height = 240;
+    const height = 220;
     const padLeft = 45;
     const padRight = 20;
     const padTop = 20;
@@ -443,6 +461,10 @@ function renderDeletionCurve(result) {
                 <stop offset="0%" stop-color="#818cf8" stop-opacity="0.32" />
                 <stop offset="100%" stop-color="#818cf8" stop-opacity="0.0" />
             </linearGradient>
+            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
         </defs>
     `;
 
@@ -472,81 +494,217 @@ function renderDeletionCurve(result) {
         <text x="14" y="${padTop + plotH / 2}" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="500" transform="rotate(-90 14 ${padTop + plotH / 2})">Risk Score</text>
     `;
 
-    // Threshold Line (flag threshold)
+    // Series: Threshold Line
     if (threshold !== null) {
         const threshY = yScale(threshold);
         svgContent += `
-            <line x1="${padLeft}" y1="${threshY}" x2="${width - padRight}" y2="${threshY}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.85" />
+            <g id="series-threshold" class="chart-series">
+                <line x1="${padLeft}" y1="${threshY}" x2="${width - padRight}" y2="${threshY}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.85" />
+            </g>
         `;
     }
 
-    // Random Baseline Path
+    // Series: Random Baseline Path
     if (randScores.length === 16) {
         const randPathD = randScores.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(s).toFixed(1)}`).join(' ');
         svgContent += `
-            <path d="${randPathD}" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4,4" opacity="0.65" />
+            <g id="series-random" class="chart-series">
+                <path d="${randPathD}" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4,4" opacity="0.65" />
+            </g>
         `;
     }
 
-    // SHAP Deletion Area Fill & Path
+    // Series: SHAP Deletion Area Fill, Path & Dots
     if (delScores.length === 16) {
         const areaD = `${delScores.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(s).toFixed(1)}`).join(' ')} L ${xScale(15).toFixed(1)} ${yScale(0).toFixed(1)} L ${xScale(0).toFixed(1)} ${yScale(0).toFixed(1)} Z`;
         const lineD = delScores.map((s, i) => `${i === 0 ? 'M' : 'L'} ${xScale(i).toFixed(1)} ${yScale(s).toFixed(1)}`).join(' ');
 
         svgContent += `
-            <path d="${areaD}" fill="url(#delGradient)" />
-            <path d="${lineD}" fill="none" stroke="#818cf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <g id="series-shap" class="chart-series">
+                <path d="${areaD}" fill="url(#delGradient)" />
+                <path d="${lineD}" fill="none" stroke="#818cf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
         `;
 
-        // Interactive Points
+        // Circular Points
         delScores.forEach((score, i) => {
             const cx = xScale(i);
             const cy = yScale(score);
-            const featName = i === 0 ? "Initial (No features removed)" : (orderedFeatures[i - 1] || `Feature #${i}`);
+            const featName = i === 0 ? "Initial (Full Profile)" : (orderedFeatures[i - 1] || `Feature #${i}`);
             const delta = score - delScores[0];
             const deltaStr = (delta > 0 ? '+' : '') + delta.toFixed(4);
+            const randVal = randScores[i] !== undefined ? randScores[i].toFixed(4) : "—";
 
             svgContent += `
-                <circle class="curve-point" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" 
+                <circle class="curve-point" id="curve-point-${i}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" 
                         fill="#818cf8" stroke="#0f172a" stroke-width="2"
                         data-step="${i}" data-score="${score.toFixed(4)}" 
+                        data-rand-score="${randVal}"
                         data-feature="${featName}" data-delta="${deltaStr}" />
             `;
         });
+
+        svgContent += `</g>`;
     }
+
+    // Crosshair Guideline (initially hidden)
+    svgContent += `
+        <line id="crosshair-line" x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${height - padBottom}" 
+              stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3,3" opacity="0" pointer-events="none" />
+        <rect id="chart-hover-overlay" x="${padLeft}" y="${padTop}" width="${plotW}" height="${plotH}" 
+              fill="transparent" cursor="crosshair" />
+    `;
 
     svg.innerHTML = svgContent;
 
-    // Attach Tooltip Listeners to Points
-    svg.querySelectorAll('.curve-point').forEach(pt => {
-        pt.addEventListener('mouseenter', (e) => {
-            const step = e.target.getAttribute('data-step');
-            const score = e.target.getAttribute('data-score');
-            const feat = e.target.getAttribute('data-feature');
-            const delta = e.target.getAttribute('data-delta');
+    // Helper to display tooltip and highlight step
+    const crosshair = document.getElementById('crosshair-line');
+    const slider = document.getElementById('ablation-slider');
+    const pillStep = document.getElementById('scrubber-step-num');
+    const pillFeat = document.getElementById('scrubber-feat-name');
+    const pillScore = document.getElementById('scrubber-score-val');
 
+    function highlightStep(step, updateSlider = true) {
+        const pt = document.getElementById(`curve-point-${step}`);
+        if (!pt) return;
+
+        const score = pt.getAttribute('data-score');
+        const randScore = pt.getAttribute('data-rand-score');
+        const feat = pt.getAttribute('data-feature');
+        const delta = pt.getAttribute('data-delta');
+        const cx = parseFloat(pt.getAttribute('cx'));
+        const cy = parseFloat(pt.getAttribute('cy'));
+
+        // Move crosshair
+        if (crosshair) {
+            crosshair.setAttribute('x1', cx);
+            crosshair.setAttribute('x2', cx);
+            crosshair.style.opacity = '0.85';
+        }
+
+        // Reset all points, enlarge active point
+        svg.querySelectorAll('.curve-point').forEach(p => {
+            p.setAttribute('r', '4.5');
+            p.style.filter = 'none';
+        });
+        pt.setAttribute('r', '7.5');
+        pt.style.filter = 'url(#glow)';
+
+        // Position tooltip
+        const rect = svg.getBoundingClientRect();
+        const ptX = (cx / width) * rect.width;
+        const ptY = (cy / height) * rect.height;
+
+        let effectNote = '';
+        if (step > 0) {
+            effectNote = parseFloat(delta) > 0
+                ? `<div class="tooltip-note up">Protective feature removed; model assessed higher risk.</div>`
+                : `<div class="tooltip-note down">Risk driver removed; model assessed lower risk.</div>`;
+        } else {
+            effectNote = `<div class="tooltip-note neutral">Applicant's submitted profile with all 15 features active.</div>`;
+        }
+
+        tooltip.innerHTML = `
+            <div class="tooltip-title">Step ${step}: ${formatFeatureName(feat)}</div>
+            <div class="tooltip-row"><span>SHAP Risk Score:</span> <b>${score}</b></div>
+            <div class="tooltip-row"><span>Random Baseline:</span> <b>${randScore}</b></div>
+            <div class="tooltip-row"><span>&Delta; from start:</span> <b class="${parseFloat(delta) <= 0 ? 'down' : 'up'}">${delta}</b></div>
+            ${effectNote}
+        `;
+        tooltip.style.display = 'block';
+        tooltip.style.left = `${ptX}px`;
+        tooltip.style.top = `${ptY - 70}px`;
+
+        // Update Scrubber Pill
+        if (pillStep) pillStep.textContent = `Step ${step}`;
+        if (pillFeat) pillFeat.textContent = formatFeatureName(feat);
+        if (pillScore) pillScore.textContent = `Score: ${score}`;
+        if (updateSlider && slider) slider.value = step;
+
+        // Bidirectional highlight in Key Drivers list
+        document.querySelectorAll('.driver-item').forEach(item => item.classList.remove('highlighted'));
+        if (step > 0 && orderedFeatures[step - 1]) {
+            const rawFeat = orderedFeatures[step - 1];
+            document.querySelectorAll('.driver-item').forEach(item => {
+                if (item.getAttribute('data-feature') === rawFeat || item.textContent.includes(formatFeatureName(rawFeat))) {
+                    item.classList.add('highlighted');
+                }
+            });
+        }
+    }
+
+    function clearHighlight() {
+        if (crosshair) crosshair.style.opacity = '0';
+        tooltip.style.display = 'none';
+        svg.querySelectorAll('.curve-point').forEach(p => {
+            p.setAttribute('r', '4.5');
+            p.style.filter = 'none';
+        });
+        document.querySelectorAll('.driver-item').forEach(item => item.classList.remove('highlighted'));
+    }
+
+    // Overlay Mouse Tracking (snaps to nearest step)
+    const overlay = document.getElementById('chart-hover-overlay');
+    if (overlay) {
+        overlay.addEventListener('mousemove', (e) => {
             const rect = svg.getBoundingClientRect();
-            const ptX = (parseFloat(e.target.getAttribute('cx')) / width) * rect.width;
-            const ptY = (parseFloat(e.target.getAttribute('cy')) / height) * rect.height;
-
-            tooltip.innerHTML = `
-                <div class="tooltip-title">Step ${step}: ${formatFeatureName(feat)}</div>
-                <div class="tooltip-row"><span>Risk Score:</span> <b>${score}</b></div>
-                <div class="tooltip-row"><span>&Delta; from start:</span> <b class="${parseFloat(delta) <= 0 ? 'down' : 'up'}">${delta}</b></div>
-            `;
-            tooltip.style.display = 'block';
-            tooltip.style.left = `${ptX}px`;
-            tooltip.style.top = `${ptY - 55}px`;
-            e.target.setAttribute('r', '7');
-            e.target.style.filter = 'drop-shadow(0 0 6px rgba(129, 140, 248, 0.8))';
+            const mouseSvgX = ((e.clientX - rect.left) / rect.width) * width;
+            const step = Math.max(0, Math.min(15, Math.round(((mouseSvgX - padLeft) / plotW) * 15)));
+            highlightStep(step, true);
         });
 
-        pt.addEventListener('mouseleave', (e) => {
-            tooltip.style.display = 'none';
-            e.target.setAttribute('r', '4.5');
-            e.target.style.filter = 'none';
+        overlay.addEventListener('mouseleave', () => {
+            clearHighlight();
         });
+    }
+
+    // Scrubber Slider and Buttons
+    if (slider) {
+        slider.addEventListener('input', (e) => {
+            highlightStep(parseInt(e.target.value), false);
+        });
+    }
+
+    const prevBtn = document.getElementById('scrubber-prev');
+    const nextBtn = document.getElementById('scrubber-next');
+    if (prevBtn && slider) {
+        prevBtn.onclick = () => {
+            const cur = parseInt(slider.value);
+            if (cur > 0) {
+                slider.value = cur - 1;
+                highlightStep(cur - 1, false);
+            }
+        };
+    }
+    if (nextBtn && slider) {
+        nextBtn.onclick = () => {
+            const cur = parseInt(slider.value);
+            if (cur < 15) {
+                slider.value = cur + 1;
+                highlightStep(cur + 1, false);
+            }
+        };
+    }
+
+    // Interactive Series Toggles (Legend buttons)
+    document.querySelectorAll('#chart-legend .legend-entry').forEach(btn => {
+        btn.onclick = () => {
+            const series = btn.getAttribute('data-series');
+            const target = document.getElementById(`series-${series}`);
+            if (!target) return;
+
+            btn.classList.toggle('active');
+            const isActive = btn.classList.contains('active');
+            target.style.transition = 'opacity 0.25s ease';
+            target.style.opacity = isActive ? '1' : '0';
+            target.style.pointerEvents = isActive ? 'auto' : 'none';
+        };
     });
+
+    // Initialize step 0 pill
+    if (delScores.length) {
+        highlightStep(0, true);
+        clearHighlight();
+    }
 }
 
 /**

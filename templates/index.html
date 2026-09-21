@@ -347,26 +347,52 @@
                             <!-- Right: Deletion Curve SVG Chart -->
                             <div class="audit-chart-pane">
                                 <div class="chart-header-row">
-                                    <span class="chart-title">Feature Deletion AUC Trajectory</span>
-                                    <span class="quality-subtext">Progressive feature removal in SHAP importance order vs. random baseline</span>
+                                    <div class="chart-title-group">
+                                        <span class="chart-title">Feature Deletion AUC Trajectory</span>
+                                        <span id="trajectory-subtext" class="quality-subtext">Hover or scrub steps to inspect feature ablation impacts</span>
+                                    </div>
+                                    <!-- Interactive Series Toggles -->
+                                    <div class="chart-legend" id="chart-legend">
+                                        <button type="button" class="legend-entry active" data-series="shap" title="Click to toggle SHAP curve">
+                                            <span class="legend-line shap-line"></span>
+                                            <span id="legend-shap-label">SHAP Deletion</span>
+                                        </button>
+                                        <button type="button" class="legend-entry active" data-series="random" title="Click to toggle Random Baseline">
+                                            <span class="legend-line rand-line"></span>
+                                            <span>Random Baseline</span>
+                                        </button>
+                                        <button type="button" class="legend-entry active" data-series="threshold" title="Click to toggle Flag Threshold">
+                                            <span class="legend-line thresh-line"></span>
+                                            <span>Flag Threshold (&tau;* = 0.51)</span>
+                                        </button>
+                                    </div>
                                 </div>
+
+                                <!-- Interactive SVG Chart Container -->
                                 <div class="chart-wrapper">
                                     <svg id="deletion-curve-svg" viewBox="0 0 540 220" class="deletion-svg" preserveAspectRatio="xMidYMid meet"></svg>
                                     <div id="chart-tooltip" class="chart-tooltip"></div>
                                 </div>
-                                <!-- Chart Legend -->
-                                <div class="chart-legend">
-                                    <div class="legend-entry">
-                                        <span class="legend-line shap-line"></span>
-                                        <span>SHAP Deletion (Faster drop = High Faithfulness)</span>
+
+                                <!-- Interactive Step Scrubber / Controller -->
+                                <div class="ablation-scrubber">
+                                    <button type="button" id="scrubber-prev" class="scrubber-btn" title="Previous ablation step">&larr;</button>
+                                    <div class="slider-track-container">
+                                        <input type="range" id="ablation-slider" min="0" max="15" value="0" step="1" class="scrubber-slider" aria-label="Feature Ablation Step Slider">
+                                        <div class="slider-step-indicators">
+                                            <span>0 (Start)</span>
+                                            <span>3</span>
+                                            <span>6</span>
+                                            <span>9</span>
+                                            <span>12</span>
+                                            <span>15 (All)</span>
+                                        </div>
                                     </div>
-                                    <div class="legend-entry">
-                                        <span class="legend-line rand-line"></span>
-                                        <span>Random Baseline</span>
-                                    </div>
-                                    <div class="legend-entry">
-                                        <span class="legend-line thresh-line"></span>
-                                        <span>Flag Threshold (&tau;* = 0.51)</span>
+                                    <button type="button" id="scrubber-next" class="scrubber-btn" title="Next ablation step">&rarr;</button>
+                                    <div id="scrubber-info-pill" class="scrubber-info-pill">
+                                        <span id="scrubber-step-num" class="pill-step">Step 0</span>
+                                        <span id="scrubber-feat-name" class="pill-feat">Initial Profile</span>
+                                        <span id="scrubber-score-val" class="pill-score">—</span>
                                     </div>
                                 </div>
                             </div>
