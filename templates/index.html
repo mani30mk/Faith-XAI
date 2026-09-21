@@ -235,73 +235,98 @@
                     </div>
                 </div>
 
-                <div class="results-grid">
-                    <!-- Key Drivers -->
-                    <div class="card drivers-card">
-                        <h3 class="card-heading">
-                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                            Key Feature Drivers
-                        </h3>
-                        <div id="drivers-legend" class="drivers-legend">
-                            <div class="legend-item">
-                                <svg class="impact-icon up" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
-                                <span>Increases risk (Red &uarr;)</span>
+                <div class="results-layout">
+                    <!-- Top Row: Drivers (Left) vs. Actions & Explanation (Right) -->
+                    <div class="results-top-row">
+                        <!-- Key Drivers -->
+                        <div class="card drivers-card">
+                            <h3 class="card-heading">
+                                <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                                Key Feature Drivers
+                            </h3>
+                            <div id="drivers-legend" class="drivers-legend">
+                                <div class="legend-item">
+                                    <svg class="impact-icon up" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+                                    <span>Increases risk (Red &uarr;)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <svg class="impact-icon down" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+                                    <span>Decreases risk (Green &darr;)</span>
+                                </div>
+                                <div class="legend-item legend-units">
+                                    <span>Units: |SHAP impact| (&Delta; risk score)</span>
+                                </div>
                             </div>
-                            <div class="legend-item">
-                                <svg class="impact-icon down" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
-                                <span>Decreases risk (Green &darr;)</span>
+                            <div id="drivers-list" class="drivers-list"></div>
+                        </div>
+
+                        <!-- Right Column: Counterfactuals + Model Narrative -->
+                        <div class="results-side-col">
+                            <!-- Actionability -->
+                            <div class="card action-card">
+                                <h3 class="card-heading">
+                                    <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                                    Actionable Counterfactuals
+                                </h3>
+                                <div id="action-content" class="action-content">
+                                    <p>No corrective actions required (Application meets Low Risk criteria)</p>
+                                </div>
                             </div>
-                            <div class="legend-item legend-units">
-                                <span>Units: |SHAP impact| (&Delta; risk score)</span>
+
+                            <!-- Explanation -->
+                            <div class="card explain-card">
+                                <h3 class="card-heading">
+                                    <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                                    Model Explanation
+                                </h3>
+                                <p id="explanation-text">The model determined this applicant is low risk based on...</p>
                             </div>
                         </div>
-                        <div id="drivers-list" class="drivers-list"></div>
                     </div>
 
-                    <!-- Explanation Quality Metrics (No composite score) -->
-                    <div class="card explanation-audit-card">
-                        <h3 class="card-heading">
-                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                            Explanation Quality Metrics <span class="profile-tag" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: rgba(99, 102, 241, 0.12); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.25); margin-left: 8px;">Quick Estimate</span>
-                        </h3>
-                        <div class="quality-metrics-content">
-                            <div class="quality-item">
-                                <div class="quality-header">
-                                    <span class="quality-title">Faithfulness (k=3 Percentile Rank)</span>
-                                    <span id="faith-badge" class="quality-badge">Top 15%</span>
-                                </div>
-                                <div class="progress-bar">
-                                    <div id="faith-bar" class="progress" style="width: 85%"></div>
-                                </div>
-                                <div class="quality-footer">
-                                    <span class="quality-subtext">Quick estimate: ranked among all 455 exhaustive subsets (nsamples=200)</span>
-                                    <span id="faith-value" class="quality-score">—</span>
-                                </div>
-                            </div>
-                            <div class="quality-item" style="margin-top: 18px;">
-                                <div class="quality-header">
-                                    <span class="quality-title">Top-3 Stability (&sigma;=0.10)</span>
-                                    <span id="robust-badge" class="quality-badge">93% Match</span>
-                                </div>
-                                <div class="progress-bar">
-                                    <div id="robust-bar" class="progress" style="width: 93%"></div>
-                                </div>
-                                <div class="quality-footer">
-                                    <span class="quality-subtext">Quick estimate: top-3 feature conservation under perturbation (3 runs)</span>
-                                    <span id="robust-value" class="quality-score">—</span>
-                                </div>
-                            </div>
+                    <!-- Full-Width Bottom Row: Explanation Quality & Faithfulness Audit -->
+                    <div class="card explanation-audit-card full-width">
+                        <div class="audit-card-top-header">
+                            <h3 class="card-heading" style="margin-bottom: 0; padding-bottom: 0; border-bottom: none;">
+                                <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                Explanation Quality & Faithfulness Audit
+                            </h3>
+                            <span class="profile-tag" style="font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: rgba(99, 102, 241, 0.12); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.25);">Quick Estimate</span>
+                        </div>
 
-                            <!-- Feature Deletion Curve (Faithfulness Trajectory) -->
-                            <div class="deletion-curve-section">
-                                <div class="deletion-curve-header">
-                                    <div>
-                                        <span class="quality-title deletion-curve-title">
-                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                                            Feature Deletion AUC Curve
-                                        </span>
-                                        <span class="quality-subtext deletion-curve-subtext">Ablating features progressively in order of SHAP importance vs. random baseline</span>
+                        <div class="audit-split-layout">
+                            <!-- Left: Metric Bars & AUC Badges -->
+                            <div class="audit-metrics-pane">
+                                <div class="quality-item">
+                                    <div class="quality-header">
+                                        <span class="quality-title">Faithfulness (k=3 Percentile Rank)</span>
+                                        <span id="faith-badge" class="quality-badge">Top 15%</span>
                                     </div>
+                                    <div class="progress-bar">
+                                        <div id="faith-bar" class="progress" style="width: 85%"></div>
+                                    </div>
+                                    <div class="quality-footer">
+                                        <span class="quality-subtext">Ranked among all 455 exhaustive subsets (nsamples=200)</span>
+                                        <span id="faith-value" class="quality-score">—</span>
+                                    </div>
+                                </div>
+
+                                <div class="quality-item" style="margin-top: 18px;">
+                                    <div class="quality-header">
+                                        <span class="quality-title">Top-3 Stability (&sigma;=0.10)</span>
+                                        <span id="robust-badge" class="quality-badge">93% Match</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div id="robust-bar" class="progress" style="width: 93%"></div>
+                                    </div>
+                                    <div class="quality-footer">
+                                        <span class="quality-subtext">Feature conservation under perturbation (3 runs)</span>
+                                        <span id="robust-value" class="quality-score">—</span>
+                                    </div>
+                                </div>
+
+                                <div class="audit-auc-summary" style="margin-top: 22px;">
+                                    <div class="auc-summary-title">Deletion AUC Metrics</div>
                                     <div class="auc-badges-group">
                                         <div class="auc-badge shap-auc">
                                             <span class="auc-badge-label">SHAP AUC</span>
@@ -317,22 +342,27 @@
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- Interactive SVG Chart Container -->
+                            <!-- Right: Deletion Curve SVG Chart -->
+                            <div class="audit-chart-pane">
+                                <div class="chart-header-row">
+                                    <span class="chart-title">Feature Deletion AUC Trajectory</span>
+                                    <span class="quality-subtext">Progressive feature removal in SHAP importance order vs. random baseline</span>
+                                </div>
                                 <div class="chart-wrapper">
-                                    <svg id="deletion-curve-svg" viewBox="0 0 540 240" class="deletion-svg" preserveAspectRatio="xMidYMid meet"></svg>
+                                    <svg id="deletion-curve-svg" viewBox="0 0 540 220" class="deletion-svg" preserveAspectRatio="xMidYMid meet"></svg>
                                     <div id="chart-tooltip" class="chart-tooltip"></div>
                                 </div>
-
                                 <!-- Chart Legend -->
                                 <div class="chart-legend">
                                     <div class="legend-entry">
                                         <span class="legend-line shap-line"></span>
-                                        <span>SHAP-Ordered Deletion (Faster drop = High Faithfulness)</span>
+                                        <span>SHAP Deletion (Faster drop = High Faithfulness)</span>
                                     </div>
                                     <div class="legend-entry">
                                         <span class="legend-line rand-line"></span>
-                                        <span>Random Baseline Deletion</span>
+                                        <span>Random Baseline</span>
                                     </div>
                                     <div class="legend-entry">
                                         <span class="legend-line thresh-line"></span>
@@ -341,26 +371,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Actionability -->
-                    <div class="card action-card">
-                        <h3 class="card-heading">
-                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                            Actionable Counterfactuals
-                        </h3>
-                        <div id="action-content" class="action-content">
-                            <p>No corrective actions required (Application meets Low Risk criteria)</p>
-                        </div>
-                    </div>
-
-                    <!-- Explanation -->
-                    <div class="card explain-card">
-                        <h3 class="card-heading">
-                            <svg class="card-header-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                            Model Explanation
-                        </h3>
-                        <p id="explanation-text">The model determined this applicant is low risk based on...</p>
                     </div>
                 </div>
 
